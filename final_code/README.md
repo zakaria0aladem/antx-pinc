@@ -17,3 +17,12 @@ A full run takes about 1 hour on a 4-core CPU. Almost all of that time is spent 
 | 16 cart friction | 11 | table in the notebook |
 
 Data used: `data/clean/1dof`, `data/clean/2dof` (cleaned flights, 250 Hz) and `data/1dof` (raw hover flights and the flight summary).
+
+## Report figures
+
+`report_plots.py` makes every figure of the final report (`../report/`) with the same code, in plain matplotlib.
+It also needs the ANT-X lab log in `../data/antx/`. Run it from this folder:
+
+    python report_plots.py
+
+It takes about 1 hour (it trains every network). Output: `report_figures/` and the numbers in `final_vaf.csv`, `final_hover_vaf.csv`, `final_cart_vaf.csv` and `report_bar_values.csv`.

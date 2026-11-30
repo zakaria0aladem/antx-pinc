@@ -1,0 +1,389 @@
+% =====================================================================
+%  Final project report - MTR 615 Artificial Intelligent Systems
+%  Template: IEEE Access (ieeeaccess.cls), two columns
+%  Compile with pdfLaTeX.
+% =====================================================================
+\documentclass{ieeeaccess}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage[colorlinks=true,urlcolor=blue,linkcolor=black,citecolor=black]{hyperref}
+\usepackage{needspace}
+\hypersetup{pdftitle={Modelling a 2-DOF Drone Test Rig with AI},pdfauthor={Zakaria Aladem, Amr Saleh}}
+\def\UrlBreaks{\do\/\do-\do.\do_}
+
+\begin{document}
+
+% ---------------------------------------------------------------------
+%  COVER PAGE
+% ---------------------------------------------------------------------
+\begin{titlepage}
+\definecolor{ausred}{RGB}{128,0,0}
+\centering
+\vspace*{2.5cm}
+{\Large\bfseries\color{ausred} American University of Sharjah\par}
+\vspace{0.3cm}
+{\large\color{ausred} College of Engineering, Mechatronics Engineering\par}
+\vspace{2cm}
+{\large\color{black} MTR 615: Artificial Intelligent Systems (Fall 2026, Section 01)\par}
+\vspace{0.3cm}
+{\large\color{ausred} Final Project Report\par}
+\vspace{1.5cm}
+{\color{ausred}\rule{0.85\textwidth}{2pt}\par}
+\vspace{0.5cm}
+{\LARGE\bfseries\color{ausred} Modelling a 2-DOF Drone Test Rig with AI:\par}
+\vspace{6pt}
+{\LARGE\bfseries\color{ausred} A Physics-Informed Neural Network (PINC)\\[4pt]
+Compared with Classical and Data-Only Models\par}
+\vspace{0.5cm}
+{\color{ausred}\rule{0.85\textwidth}{2pt}\par}
+\vspace{2cm}
+{\large\bfseries\color{ausred} Prepared by:\par}
+\vspace{0.2cm}
+{\large Zakaria Aladem \quad ID: b00113342\par}
+\vspace{0.2cm}
+{\large Amr Saleh \quad ID: b00091495\par}
+\vspace{1cm}
+{\large{\bfseries\color{ausred} Submitted to:} Prof.\ Mohammad Jaradat\par}
+\vfill
+{\large\color{ausred} November 2026\par}
+\vspace*{1cm}
+\end{titlepage}
+
+% ---------------------------------------------------------------------
+%  ARTICLE
+% ---------------------------------------------------------------------
+\history{Final project report, MTR 615 Artificial Intelligent Systems, Fall 2026.}
+
+\title{Modelling a 2-DOF Drone Test Rig with AI: A Physics-Informed Neural Network (PINC) Compared with Classical and Data-Only Models}
+\author{\uppercase{Zakaria Aladem}\authorrefmark{1} and \uppercase{Amr Saleh}\authorrefmark{1}}
+\address[1]{American University of Sharjah, Sharjah, UAE (Student IDs: Z. Aladem b00113342, A. Saleh b00091495)}
+
+\markboth
+{Z. Aladem and A. Saleh: Modelling a 2-DOF Drone Test Rig with AI}
+{Z. Aladem and A. Saleh: Modelling a 2-DOF Drone Test Rig with AI}
+
+
+\begin{abstract}
+Model-based control of a drone is only as good as the model behind it. This report takes one concrete case, the ANT-X 2-DOF drone, a teaching rig that lets a quadrotor only pitch and slide along a bar. The published constants of the rig do not work on ours: the same push makes our rig swing faster and die out after two swings. The equation is right, but the constants belong to each rig, so they must be found again from real flights. We do two jobs. First, we find the constants three ways: the classical hand method, a simulation fit, and an inverse physics-informed neural network (PINN). Second, we build three simulators of the rig: the equation with a solver, a plain neural network, and a PINN with control input (PINC), the same network that must also obey the equation. Every model is scored on real flights it never saw, with the same method and score as an earlier grey-box study of the rig. With plenty of clean data the plain network fits best, but one of its five runs diverged. The PINC never failed, was best when data was scarce, held up on commands never flown, and beat the published grey-box model on acceleration (87\%, and 94\% when it learns its own constants, against 59\%).
+\end{abstract}
+
+\begin{keywords}
+Physics-informed neural networks, PINC, quadrotor, system identification, grey-box model, neural networks.
+\end{keywords}
+
+\titlepgskip=-15pt
+
+\maketitle
+
+% =====================================================================
+\section{Introduction: Robot Control Topic}
+\label{sec:introduction}
+\PARstart{A}{} quadrotor drone is a flying robot whose four motors are its only actuators. Its controller turns a position or angle set-point into motor commands. Common autopilots such as PX4 use a \emph{cascaded PID} controller, and more advanced controllers such as model predictive control need a model that can predict the drone's motion. Either way, the controller is designed on a \emph{model}, so the first step of control is getting that model right. A bad model gives a bad controller, and testing on the real drone costs time and risk.
+
+Free flight is hard to test in a lab, so universities use \emph{test rigs} that remove some degrees of freedom. The ANT-X 2-DOF drone (Fig.~\ref{fig:system}) is one such rig: a 0.27\,kg quadrotor held by bars and bearings so it can only pitch ($\theta$) and slide along the bar ($x$) \cite{antx_doc,ghezzi2021}. Our university has one.
+
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.9\columnwidth]{figures/fig_system.png}
+{The ANT-X 2-DOF rig and its dynamics. (a) The drone hangs from a bar: it pitches ($\theta$) about the bearing and slides along the bar ($x$); the command $M$ is the front motors minus the back motors. (b) One push with the motors off: the measured pitch and the pitch equation \eqref{eq:pitch}.\label{fig:system}}
+
+\textbf{The problem with the published constants.} ANT-X gives an equation for the pitch of the rig and a set of constants: stiffness $\omega_n=3.437$\,rad/s, damping $\xi=0.0836$ and motor gain $\mu=358.5$\,rad/s$^2$ \cite{antx_doc}. On our rig this set does not work: plugged into the equation it scores 0\% on our test flights. Fig.~\ref{fig:push} shows why, with raw data and no model. The same push, motors off, on the ANT-X lab rig (their own 2020 log) and on ours: their rig keeps swinging, ours swings faster and dies out after two swings, probably because of more friction in the bearings. Each swing of theirs keeps 74\% of the last one; ours keeps 34\%.
+
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.85\columnwidth]{figures/fig_push.png}
+{Same push ($M=0.1$ for 0.2\,s, motors off) on the ANT-X lab rig (red, their 2020 log) and on our rig (black, flight impulse\_1). Raw samples, no model.\label{fig:push}}
+
+The equation itself is right. Our fitting method, run on the ANT-X log, gives their stiffness back: $\omega_n=3.445$ against the published 3.437 (VAF 98.4\%). But the published set scores 0\% even on their own log, because $\mu=358.5$ is a hover value, while $\omega_n$ and $\xi$ come from a motors-off push. So the constants belong to each rig and must be found again from real flights. The same is true for the grey-box model of the rig (Section~\ref{sec:problem}).
+
+This gives the two jobs of this work: (1) find the constants of the rig from real flights, and (2) build a simulator of the rig that a controller can trust. Section~\ref{sec:lit} reviews how others model drones with AI. Section~\ref{sec:problem} presents the existing, tested model of the ANT-X rig. Section~\ref{sec:method} explains what we did, Section~\ref{sec:results} gives the results and Section~\ref{sec:conclusion} concludes.
+
+
+
+% =====================================================================
+\needspace{6\baselineskip}
+\section{Others' Problem and Literature Review}
+\label{sec:lit}
+
+\subsection{The Problem as Stated in the Literature}
+Across recent drone papers the same problem appears: \emph{the model does not match the real drone}. Physics models miss aerodynamic effects such as rotor drag at high speed \cite{bauersfeld2021}. Black-box neural models are more accurate but need much data, have no physical meaning, and may break outside the training data \cite{raissi2019,gu2024}.
+
+\subsection{AI Solutions Proposed by Others}
+\textbf{Neural networks (ANN).} Bansal \textit{et al.}\ learned quadrotor dynamics with a neural network from real flights and used it for control \cite{bansal2016}. Avdeev \textit{et al.}\ identified the attitude dynamics of a quadrotor with a NARX network and compared it with a transfer function; on pitch the NARX reached a VAF of 54\% against 19\% \cite{avdeev2021}.
+
+\textbf{Deep neural networks (DNN).} NeuroBEM learns a correction on top of a blade-element model of the rotors, using real motion-capture flight data \cite{bauersfeld2021}.
+
+\textbf{Physics-informed neural networks (PINN).} A PINN puts the physics equation into the training loss, so the network must fit the data \emph{and} obey the equation \cite{raissi2019}. Unknown constants (inertia, damping) can be trainable and are found during training. PINNs have modelled quadrotors in simulation \cite{gu2024}, and from real flights as a correction to a physics model \cite{wang2026}.
+
+\textbf{PINN with control input (PINC).} A plain PINN learns one trajectory and cannot take a control input. PINC adds the start state and the input as network inputs, so one trained network can simulate the system for any input \cite{antonelo2024}.
+
+\begin{table}[t]
+\caption{Summary of reviewed AI modelling approaches.}
+\label{tab:lit}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}l l X l@{}}
+\toprule
+Ref. & Method & System / use & Data \\
+\midrule
+\cite{bansal2016} & ANN & Quadrotor dynamics for control & Real \\
+\cite{avdeev2021} & NARX NN & Quadrotor attitude & Real \\
+\cite{bauersfeld2021} & Physics + NN & Quadrotor aerodynamics & Real \\
+\cite{gu2024} & PINN & Quadrotor dynamics & Sim \\
+\cite{wang2026} & Physics + PINN & Quadrotor, one step ahead & Real \\
+\cite{antonelo2024} & PINC & Benchmarks (no drones) & Sim \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{What is missing.} Most PINN drone models are simulation-only or predict one step ahead, and we found no PINC of the ANT-X rig compared with the existing model of the same rig.
+
+% =====================================================================
+\section{Problem Definition: The Existing Model}
+\label{sec:problem}
+
+\subsection{The Tested Way: Grey-Box Models}
+Ghezzi's M.Sc.\ thesis (Politecnico di Milano, 2021) identifies linear grey-box models for a fleet of fifteen ANT-X 2-DOF drones, the same test rig ANT-X supplied to our university \cite{ghezzi2021,antx_doc}. Each drone flew automated pitch-step tests (rotation only) and position-step tests (sliding plus rotation) in closed loop, logged at 250\,Hz.
+
+A \emph{grey-box} model has a structure derived from physics, and only its parameters $\boldsymbol{\vartheta}$ are estimated from data. The thesis uses the output-error method (MATLAB \texttt{greyest}): it chooses $\boldsymbol{\vartheta}$ so the simulated output matches the measured one,
+\begin{equation}
+J(\boldsymbol{\vartheta})=\frac{1}{N}\sum_{k=1}^{N}\bigl(y_m(k)-y_{\text{model}}(k,\boldsymbol{\vartheta})\bigr)^2 ,
+\label{eq:oe}
+\end{equation}
+and scores each fit with the Variance Accounted For, $\mathrm{VAF}=\max\!\bigl(1-\mathrm{var}(y-\hat y)/\mathrm{var}(y),0\bigr)\times100\%$ (100\% is a perfect match). The open-loop model is a small-perturbation hover model with states $u$ (body velocity), $q$ (pitch rate), $\theta$ and $x$, and input $\delta$ (normalised to $\pm1$):
+\begin{equation}
+\begin{aligned}
+\dot u &= X_u u + X_q q - g\theta + X_\delta \delta,\\
+\dot q &= M_u u + M_q q + M_\delta \delta,\qquad \dot\theta = q,\qquad \dot x = u .
+\end{aligned}
+\label{eq:lin}
+\end{equation}
+
+\begin{table}[t]
+\caption{Identification results reported in \cite{ghezzi2021} for the 15-drone fleet (fleet mean or median).}
+\label{tab:ghezzi}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}l X X@{}}
+\toprule
+Model & Parameters & VAF, mean (range) \\
+\midrule
+CL position & $\omega_n=3.47$\,rad/s, $\xi=0.84$ & Pos.\ 99.45\% (98.86--99.68); acc.\ \textbf{58.72\%} (37.00--74.21) \\
+CL attitude & $\omega_n=16.16$\,rad/s, $\xi=0.56$ & Pitch 99.86\%; rate 97.27\% \\
+OL longit.\ \eqref{eq:lin} & $X_u=-0.027$, $X_q=0.70$, $M_q=-7.53$, $X_\delta=98.29$, $M_\delta=5.56$ & Pos.\ 96.07\% (95.56--96.70); $X_q$ from \textbf{$-18.9$ to $85.4$} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Limitations of the Existing Model}
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.97\columnwidth]{figures/ghezzi_fig5_5_acceleration.png}
+{Measured acceleration (red, dashed) vs the identified grey-box model (blue) for one drone in a position-step test. The model misses the peaks and adds a wrong overshoot. Reproduced from Ghezzi \cite{ghezzi2021}, Fig.~5.5.\label{fig:ghezzi}}
+Closed-loop models fit well and agree across the fleet, but acceleration is poorly captured (Fig.~\ref{fig:ghezzi}) and open-loop parameters vary widely between drones (Table~\ref{tab:ghezzi}). The author blames bearing lubrication and bar calibration \cite{ghezzi2021}. In our words:
+\begin{itemize}
+\item \textbf{Linear, hover-only models:} nonlinear effects and the bearing friction blamed for the variation are not modelled.
+\item \textbf{Weak transients:} acceleration VAF averages only about 59\%.
+\item \textbf{Low-information data:} only step inputs, flown in closed loop, which likely explains the parameter scatter.
+\item \textbf{Fragile fitting:} \texttt{greyest} needs good starting values to reach the global minimum, and fails if a trial model diverges during the iterations \cite[Secs.~4.7.3,~5.1]{ghezzi2021}.
+\end{itemize}
+
+\subsection{Problem Statement}
+\emph{There is one tested way to model the ANT-X 2-DOF rig, the grey-box model of \cite{ghezzi2021}, and its published constants come from other rigs. Can a PINC trained on real flights of our rig predict its pitch and position as well as, or better than, this model, and how do its constants compare with the published ones?}
+
+% =====================================================================
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Rig and Flights}
+We flew our ANT-X rig (Fig.~\ref{fig:photo}) in two set-ups. In \emph{1-DOF} the bar is locked, so the drone can only pitch. In \emph{2-DOF} the drone can pitch and slide, as in the thesis \cite{ghezzi2021}. The onboard autopilot logs pitch $\theta$, pitch rate $q$, cart position $x$, cart speed $v$ and the motor command $M$ (front motors minus back motors) at 250\,Hz. We kept every 5th sample, so one step is $\Delta t=0.02$\,s (50\,Hz). We used four cases, from easy to hard:
+\begin{itemize}
+\item \textbf{Motors off (1-DOF):} a short motor push ($M=0.1$ for 0.2\,s), then the drone swings freely. Train impulse\_1--4, test impulse\_5 (6\,s).
+\item \textbf{Hover (1-DOF):} motors on, open-loop doublet on $M$. Each flight gives only about 1.5\,s before the motor kicks back, so data is scarce. Train doublet\_1--4, test doublet\_5 and doublet\_6.
+\item \textbf{Closed-loop attitude (2-DOF):} pitch set-point doublets. Train attitude\_doublet\_1, 3, test attitude\_doublet\_4, 5.
+\item \textbf{Closed-loop position (2-DOF):} position set-point steps. Train position\_1, 3, test position\_2.
+\end{itemize}
+Every score in this report is on a test flight that the model never trained on, and every model uses the same split.
+
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.78\columnwidth]{figures/rig_photos.jpg}
+{The ANT-X 2-DOF drone rig in our lab (photos by the authors). (a) The quadrotor hangs between two steel bars on bearing blocks and slides along them ($x$). (b) Side view: the drone can also tilt forward and back (pitch $\theta$).\label{fig:photo}}
+
+\subsection{The Equations}
+For pitch we use the ANT-X equation \cite{antx_doc}, a damped spring pushed by the motors:
+\begin{equation}
+\ddot\theta = -2\xi\omega_n\dot\theta - \omega_n^2(\theta-\theta_0) + \mu\,M(t-\tau),
+\label{eq:pitch}
+\end{equation}
+where $\omega_n$ is the stiffness, $\xi$ the damping, $\mu$ the motor gain, $\theta_0$ the rest angle and $\tau$ the motor delay. The motor acts about 20\,ms after the command (our fit gives $22\pm2$\,ms), which is exactly one step, so we fix $\tau=0.02$\,s. For the closed-loop 2-DOF flights we use the thesis models \cite{ghezzi2021}: the closed loop pulls the output $y$ ($\theta$ or $x$) toward the set-point $r$,
+\begin{equation}
+\ddot y = \omega_n^2\bigl(r(t-\tau)-y\bigr) - 2\xi\omega_n\dot y ,
+\label{eq:cl}
+\end{equation}
+and the cart speed follows the pitch, $\dot v = -\bar c\,v - \bar k\,\theta$, with $\bar k$ the gain from pitch to push and $\bar c$ the cart damping.
+
+\subsection{Job 1: Find the Constants}
+We find $\omega_n$, $\xi$ and $\mu$ three ways.
+
+\textbf{Classical (hand method).} This is the ANT-X method \cite{antx_doc}: push the drone and read the swing. The time between peaks $T$ gives $\omega_n=2\pi/T$, the settling time $T_s$ gives $\xi=4.6/(T_s\,\omega_n)$, and the first peak, compared with a simulation at $\mu=1$, gives $\mu$. It is quick, but rough.
+
+\textbf{Simulation fit.} Start from a guess, simulate \eqref{eq:pitch} with the measured command, and let least squares move the constants until the simulation sits on the measured flight:
+\begin{equation}
+\min_{\omega_n,\,\xi,\,\mu}\ \sum_k \bigl(\theta_k-\theta_{\text{sim},k}\bigr)^2 .
+\label{eq:fit}
+\end{equation}
+This is the output-error method of the thesis \eqref{eq:oe}. We use SciPy \texttt{solve\_ivp} and \texttt{least\_squares}.
+
+\textbf{Inverse PINN.} A network $\theta_{NN}(t)$ (1--32--32--32--1, tanh) fits one flight while also obeying \eqref{eq:pitch}. Automatic differentiation gives its rate and acceleration exactly, and the residual
+\begin{equation}
+r = \ddot\theta_{NN} + 2\xi\omega_n\dot\theta_{NN} + \omega_n^2(\theta_{NN}-\theta_0) - \mu M(t-\tau)
+\label{eq:resid}
+\end{equation}
+is zero when the curve obeys the equation. The loss is $L=\sum_i(\theta_{NN}(t_i)-\theta_i)^2+\sum_k r(t_k)^2$, and $\omega_n$, $\xi$, $\mu$ are trained with the weights. The limit: the network only knows this one flight, so it cannot simulate a new one.
+
+\subsection{Job 2: Simulate the Rig}
+A simulator takes the state now and the command and gives the state one step later. Fed back into itself, step after step, it plays a whole flight. We compare three:
+\begin{itemize}
+\item \textbf{Solver:} the equation with the constants from job 1, stepped by an ODE solver. It needs only the constants, but it misses what the equation misses.
+\item \textbf{Plain neural network (NN):} a network predicts the next state from data only. It can drift on new commands.
+\item \textbf{PINC:} the same network, also made to obey the equation \cite{antonelo2024}. It is only as good as the equation.
+\end{itemize}
+
+The plain NN and the PINC are the same network with the same inputs and data: 3 hidden layers of 32 tanh neurons. The inputs are $\theta$, $q$, the command now and one step ago (because of the 20\,ms delay) and $\Delta t$; the outputs are the \emph{change} of $\theta$ and $q$ over the step. The PINC loss is
+\begin{equation}
+\mathcal{L} = \mathcal{L}_{\text{data}} + \mathcal{L}_{\text{start}} + w\,\mathcal{L}_{\text{phys}} .
+\label{eq:pincloss}
+\end{equation}
+$\mathcal{L}_{\text{data}}$: one step from a measured state must land on the next measured state. $\mathcal{L}_{\text{start}}$: with $\Delta t=0$ nothing changes. $\mathcal{L}_{\text{phys}}$: at 2,000 random made-up states, the rate of change of the output must obey \eqref{eq:pitch} (or \eqref{eq:cl}), with the constants from the simulation fit. With $w=0$ the PINC becomes the plain NN, so the only difference is the physics term. We use $w=1$, Adam and 10,000 epochs. In one variant the PINC also learns its own constants during training. Hover has only about 290 training steps, so there the network outputs the next state and trains for 20,000 epochs.
+
+Four training choices matter. \emph{Normalisation:} all inputs and outputs are scaled to about $-1\ldots1$; otherwise the rate (4\,rad/s) drowns the command (0.06). \emph{Vanishing gradient:} tanh goes flat for big inputs and learning stops; scaled inputs, a shallow network and predicting the change avoid it. \emph{Why tanh:} the physics loss needs derivatives of the network, and training differentiates once more. ReLU's second derivative is zero, so physics could not teach it; tanh is smooth. \emph{Seeds:} every network is trained 5 times from different random starts, and we report the mean (and how many runs worked).
+
+\subsection{How Every Model Is Tested}
+We use the same test as the thesis \cite{ghezzi2021}, output error: the model starts from the first measured state, gets the measured command, and runs alone, never corrected. Then we compare the run with the measured flight using
+\begin{equation}
+\mathrm{VAF}=\Bigl(1-\frac{\mathrm{var}(y-\hat y)}{\mathrm{var}(y)}\Bigr)\times100\%,
+\label{eq:vaf}
+\end{equation}
+set to 0 when negative. 100\% is a perfect copy. Errors add up over the run, so this is a hard test, the one a simulator for a controller must pass. On closed-loop position, all good models reach about 99\%, so we also score the acceleration, taken as the slope of the speed smoothed over 0.5\,s.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Job 1: The Constants}
+Table~\ref{tab:const} gives the constants of our rig. On motors off all methods agree on the stiffness, $\omega_n\approx4.1$\,rad/s, higher than the published 3.44. Our rig is stiffer and far more damped. The motor gain $\mu$ is about 80, not 358: the published value is a hover value. Damping is the least certain constant: the hand method gives about double the other two methods.
+
+\begin{table}[t]
+\caption{Pitch constants. Motors off unless stated.}
+\label{tab:const}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}X l l l@{}}
+\toprule
+Method & $\omega_n$ [rad/s] & $\xi$ [--] & $\mu$ [rad/s$^2$] \\
+\midrule
+ANT-X published \cite{antx_doc} & 3.437 & 0.0836 & 358.5 \\
+Our sim.\ fit on the ANT-X log & 3.445 & 0.042 & 85 \\
+\midrule
+Hand method & 4.08 & 0.40 & 81 \\
+Simulation fit & 4.075 & 0.213 & 78.3 \\
+Inverse PINN & 4.035 & 0.161 & 65.5 \\
+Hover, simulation fit & 3.75 & 0.12 & 190 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Motors Off}
+Fig.~\ref{fig:motorsoff} shows a 6\,s forward run on the unseen flight impulse\_5. The first four bars are the same solver; only the constants differ. The published constants score 0\%, the hand method 83.1\%, the inverse PINN 94.7\% and the simulation fit 96.9\%. The PINC reaches 99.2\% and the plain NN 99.8\%. With plenty of clean data, everything fitted works, and the plain NN is slightly best.
+
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.95\columnwidth]{figures/fig_motorsoff.png}
+{Motors off: VAF of a 6\,s forward run on the unseen flight impulse\_5. In brackets: the constants $\omega_n/\xi/\mu$ from job 1. Networks: mean of 5 runs.\label{fig:motorsoff}}
+
+\subsection{Hover: Little Data}
+With the motors on, each flight gives only 1.5\,s. Fig.~\ref{fig:hover} shows the forward runs on the two unseen hover flights. The published constants give 0\%. The hand method, whose constants come from the motors-off pushes, gives 59.5\% and 43.6\%. The simulation fit gives 56.1\% and 97.4\%. The PINC is best on both flights, 65.6\% and 98.9\%; the plain NN gets 58.9\% and 97.9\%. doublet\_5 is a hard flight for every model; even the equation reaches only 56\%. When data is scarce, the physics term helps.
+
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.95\columnwidth]{figures/fig_hover.png}
+{Hover: VAF of a 1.5\,s forward run on the unseen flights doublet\_5 and doublet\_6.\label{fig:hover}}
+
+\subsection{Hover: Commands Never Flown}
+A controller will ask the model about commands it never saw, so we made two: the same doublet 1.5 times bigger, and holding the command 0.03 above trim for 1\,s. No drone flew these, so the reference is the solver with the hover constants (Fig.~\ref{fig:newcmd}). On the bigger doublet both networks keep up: PINC 99.7\%, plain NN 97.4\%. On the hold, the equation climbs to 38$^\circ$. The plain NN stalls near 20$^\circ$, because a push this long is not in its data, and scores 76.9\%. The PINC climbs to about 31$^\circ$ and scores 95.3\%, because its physics loss checks the equation at random states, including steady commands. Physics carries the model past its training data.
+
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=\columnwidth]{figures/fig_newcmd.png}
+{Commands never flown. Black: reference (solver with the hover constants). Blue: PINC, 5 runs. Red dashed: plain NN, 5 runs.\label{fig:newcmd}}
+
+\subsection{Direct Comparison with the Thesis}
+Table~\ref{tab:thesis} compares with the grey-box models of \cite{ghezzi2021} on our 2-DOF closed-loop flights, with the same method and score. The thesis constants do work on our attitude flights (98.3\% and 98.5\% on pitch), and all fitted models reach about 99.5\%. Our refit constants differ from the thesis ones ($\omega_n$ 27.4 vs 16.16, $\xi$ 0.95 vs 0.56): again, the constants belong to each rig.
+
+\begin{table}[t]
+\caption{Closed-loop 2-DOF, unseen flights, VAF [\%]. Attitude: attitude\_doublet\_4 / 5. Networks: mean of 5 runs; * 4 of 5 runs (1 diverged).}
+\label{tab:thesis}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}X l l l l@{}}
+\toprule
+ & Attitude & \multicolumn{3}{l}{Position (position\_2)} \\
+Model & pitch & $x$ & speed & acc. \\
+\midrule
+Thesis, on its own drones & 99.86 & 99.45 & -- & 58.72 \\
+Thesis constants & 98.3 / 98.5 & 92.9 & 27.5 & 0.0 \\
+Thesis model refit & 99.5 / 99.6 & 99.3 & 91.8 & 68.5 \\
+PINC & 99.31 / 99.40 & 99.35 & 95.95 & 86.75 \\
+PINC, learns constants & -- & 99.2 & -- & 94.1 \\
+Plain NN & 99.66 / 99.59 & 99.6* & 98.3* & 96.4* \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+On position, all good models reach about 99\% on $x$, like the thesis. The hard score is acceleration (Fig.~\ref{fig:acc}): the thesis reports 58.7\%, our refit of its model gives 68.5\% and the PINC 86.7\%. When the PINC also learns its own constants it reaches 94.1\%, close to the plain NN (96.4\%), and all 5 runs work. The plain NN is best when it works, but 1 of its 5 runs diverged (Fig.~\ref{fig:pos}). The PINC beats the refit at every smoothing we tried (0.22, 0.5 and 1.0\,s: 80, 87, 91\% against 51, 69, 81\%). The thesis acceleration may come from the accelerometer, while ours comes from smoothed speed, so the comparison with 58.7\% needs care.
+
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.95\columnwidth]{figures/fig_acc.png}
+{Closed-loop position: acceleration VAF on the unseen flight position\_2 (speed smoothed over 0.5\,s).\label{fig:acc}}
+
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.85\columnwidth]{figures/fig_pos.png}
+{Closed-loop position, unseen flight position\_2. The plain NN line is the 1 of 5 runs that diverged; the other 4 fit well.\label{fig:pos}}
+
+\subsection{Cart Friction}
+Predicting the cart position from the measured pitch with the simple cart model $\dot v=-\bar c v-\bar k\theta$ gives only 23\% on $x$. The published constants ($\bar k/\bar c$ = 4.748/1.168) give 0\%. The real cart rubs on its rails. Adding one constant rubbing force, $F_c\tanh(v/0.01)$, and a small level offset of the rig lifts the position VAF from 23\% to 91\% on position\_2 (Fig.~\ref{fig:friction}), and from 24\% to 56\% on velocity\_doublet\_4. This better equation is the next physics prior for the PINC on the full 2-DOF rig.
+
+\Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.95\columnwidth]{figures/fig_friction.png}
+{Cart position from measured pitch, unseen flight position\_2: linear model (red dashed) and with cart friction and level offset (blue).\label{fig:friction}}
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+This work modelled the ANT-X 2-DOF drone rig from real flights and compared a PINC with a classical equation and a plain neural network, using the same method and score as the published grey-box study.
+\begin{itemize}
+\item \textbf{Same equation, own constants.} The ANT-X equation is right: our method on their log gives their $\omega_n$ (3.445 vs 3.437). But our rig is stiffer and far more damped, so the constants must be found for each rig. The published set scores 0\% on our flights; the thesis attitude constants still reach 98\%.
+\item \textbf{Plain NN: best fit, fragile.} It gets the top score with plenty of data (99.8\% motors off), but 1 of 5 runs diverged on position and it drifts on commands it never saw (76.9\% on the hold).
+\item \textbf{PINC: reliable.} It never failed, was best on hover (65.6\% and 98.9\%), held up on new commands (95.3\%) and beat the thesis model on acceleration (87\%, 94\% with learned constants, against 59\%).
+\end{itemize}
+Physics buys reliability, not raw accuracy. For a simulator that a controller relies on, the PINC is the safest choice.
+
+\textbf{Limits.} The new commands were checked against the equation, not real flights. Acceleration is estimated from speed. The data is small, with 5 seeds per network, and pitch comes from the onboard estimate, not motion capture.
+
+\textbf{Next.} Fly the new commands on the real rig, put cart friction into the PINC physics, and use the PINC as the simulator to tune the PID controller.
+
+% =====================================================================
+\begin{thebibliography}{00}
+\footnotesize
+
+\bibitem{antx_doc} ANT-X, ``2DoF Drone documentation.'' [Online]. Available: \url{https://ant-x.gitlab.io/documentation_2dofdrone/} (accessed Nov.\ 6, 2026).
+
+\bibitem{ghezzi2021} C. Ghezzi, ``Drone fleet model identification and comparison,'' M.Sc. thesis, Politecnico di Milano, Milan, Italy, 2021. [Online]. Available: \url{https://www.politesi.polimi.it/handle/10589/177748}
+
+\bibitem{bauersfeld2021} L. Bauersfeld, E. Kaufmann, P. Foehn, S. Sun, and D. Scaramuzza, ``NeuroBEM: Hybrid aerodynamic quadrotor model,'' in \emph{Proc. Robot.: Sci. Syst. (RSS)}, 2021. [Online]. Available: \url{https://roboticsproceedings.org/rss17/p042.html}
+
+\bibitem{raissi2019} M. Raissi, P. Perdikaris, and G. E. Karniadakis, ``Physics-informed neural networks: A deep learning framework for solving forward and inverse problems involving nonlinear partial differential equations,'' \emph{J. Comput. Phys.}, vol. 378, pp. 686--707, 2019, doi: \href{https://doi.org/10.1016/j.jcp.2018.10.045}{10.1016/j.jcp.2018.10.045}.
+
+\bibitem{gu2024} W. Gu, S. Primatesta, and A. Rizzo, ``Physics-informed neural network for quadrotor dynamical modeling,'' \emph{Robot. Auton. Syst.}, vol. 171, Art. no. 104569, 2024, doi: \href{https://doi.org/10.1016/j.robot.2023.104569}{10.1016/j.robot.2023.104569}.
+
+\bibitem{bansal2016} S. Bansal, A. K. Akametalu, F. J. Jiang, F. Laine, and C. J. Tomlin, ``Learning quadrotor dynamics using neural network for flight control,'' arXiv:1610.05863, 2016. [Online]. Available: \url{https://arxiv.org/abs/1610.05863}
+
+\bibitem{avdeev2021} A. Avdeev, K. Assaleh, and M. A. Jaradat, ``Quadrotor attitude dynamics identification based on nonlinear autoregressive neural network with exogenous inputs,'' \emph{Appl. Artif. Intell.}, vol. 35, no. 4, pp. 265--289, 2021, doi: \href{https://doi.org/10.1080/08839514.2021.1877480}{10.1080/08839514.2021.1877480}.
+
+\bibitem{wang2026} R. Wang \textit{et al.}, ``Hybrid dynamic modeling based on data-driven physical iterative and physics-informed neural networks for UAV systems,'' \emph{Neurocomputing}, vol. 705, Art. no. 134918, 2026, doi: \href{https://doi.org/10.1016/j.neucom.2026.134918}{10.1016/j.neucom.2026.134918}.
+
+\bibitem{antonelo2024} E. A. Antonelo, E. Camponogara, L. O. Seman, J. P. Jordanou, E. R. de Souza, and J. F. H\"ubner, ``Physics-informed neural nets for control of dynamical systems,'' \emph{Neurocomputing}, vol. 579, Art. no. 127419, 2024, doi: \href{https://doi.org/10.1016/j.neucom.2024.127419}{10.1016/j.neucom.2024.127419}.
+
+\end{thebibliography}
+
+\EOD
+
+\end{document}
