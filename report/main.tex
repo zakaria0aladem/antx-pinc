@@ -68,7 +68,7 @@ Compared with Classical and Data-Only Models\par}
 
 
 \begin{abstract}
-Model-based control of a drone is only as good as the model behind it. This report takes one concrete case, the ANT-X 2-DOF drone, a teaching rig that lets a quadrotor only pitch and slide along a bar. The published constants of the rig do not work on ours: the same push makes our rig swing faster and die out after two swings. The equation is right, but the constants belong to each rig, so they must be found again from real flights. We do two jobs. First, we find the constants three ways: the classical hand method, a simulation fit, and an inverse physics-informed neural network (PINN). Second, we build three simulators of the rig: the equation with a solver, a plain neural network, and a PINN with control input (PINC), the same network that must also obey the equation. Every model is scored on real flights it never saw, with the same method and score as an earlier grey-box study of the rig. With plenty of clean data the plain network fits best, but one of its five runs diverged. The PINC never failed, was best when data was scarce, held up on commands never flown, and beat the published grey-box model on acceleration (87\%, and 94\% when it learns its own constants, against 59\%).
+Model-based control of a drone is only as good as the model behind it. This report takes one concrete case, the ANT-X 2-DOF drone, a teaching rig that lets a quadrotor only pitch and slide along a bar. The published constants of the rig do not work on ours: the same push makes our rig swing faster and die out after two swings. The equation is right, but the constants belong to each rig, so they must be found again from real flights. We do two jobs. First, we find the constants three ways: the classical hand method, a simulation fit, and an inverse physics-informed neural network (PINN). Second, we build three simulators of the rig: the equation with a solver, a feed-forward neural network with delay, and a PINN with control input (PINC), the same network that must also obey the equation. Every model is scored on real flights it never saw, with the same method and score as an earlier grey-box study of the rig. With plenty of clean data the feed-forward network fits best, but one of its five runs diverged. The PINC never failed, was best when data was scarce, held up on commands never flown, and beat the published grey-box model on acceleration (87\%, and 94\% when it learns its own constants, against 59\%).
 \end{abstract}
 
 \begin{keywords}
@@ -242,16 +242,16 @@ is zero when the curve obeys the equation. The loss is $L=\sum_i(\theta_{NN}(t_i
 A simulator takes the state now and the command and gives the state one step later. Fed back into itself, step after step, it plays a whole flight. We compare three:
 \begin{itemize}
 \item \textbf{Solver:} the equation with the constants from job 1, stepped by an ODE solver. It needs only the constants, but it misses what the equation misses.
-\item \textbf{Plain neural network (NN):} a network predicts the next state from data only. It can drift on new commands.
+\item \textbf{Feed-forward NN with delay:} a feed-forward network predicts the next state from the state, the command now and the command one step ago (the motor delay). It learns from data only, and it can drift on new commands.
 \item \textbf{PINC:} the same network, also made to obey the equation \cite{antonelo2024}. It is only as good as the equation.
 \end{itemize}
 
-The plain NN and the PINC are the same network with the same inputs and data: 3 hidden layers of 32 tanh neurons. The inputs are $\theta$, $q$, the command now and one step ago (because of the 20\,ms delay) and $\Delta t$; the outputs are the \emph{change} of $\theta$ and $q$ over the step. The PINC loss is
+The feed-forward NN with delay and the PINC are the same network with the same inputs and data: 3 hidden layers of 32 tanh neurons. The inputs are $\theta$, $q$, the command now and one step ago (because of the 20\,ms delay) and $\Delta t$; the outputs are the \emph{change} of $\theta$ and $q$ over the step. The PINC loss is
 \begin{equation}
 \mathcal{L} = \mathcal{L}_{\text{data}} + \mathcal{L}_{\text{start}} + w\,\mathcal{L}_{\text{phys}} .
 \label{eq:pincloss}
 \end{equation}
-$\mathcal{L}_{\text{data}}$: one step from a measured state must land on the next measured state. $\mathcal{L}_{\text{start}}$: with $\Delta t=0$ nothing changes. $\mathcal{L}_{\text{phys}}$: at 2,000 random made-up states, the rate of change of the output must obey \eqref{eq:pitch} (or \eqref{eq:cl}), with the constants from the simulation fit. With $w=0$ the PINC becomes the plain NN, so the only difference is the physics term. We use $w=1$, Adam and 10,000 epochs. In one variant the PINC also learns its own constants during training. Hover has only about 290 training steps, so there the network outputs the next state and trains for 20,000 epochs.
+$\mathcal{L}_{\text{data}}$: one step from a measured state must land on the next measured state. $\mathcal{L}_{\text{start}}$: with $\Delta t=0$ nothing changes. $\mathcal{L}_{\text{phys}}$: at 2,000 random made-up states, the rate of change of the output must obey \eqref{eq:pitch} (or \eqref{eq:cl}), with the constants from the simulation fit. With $w=0$ the PINC becomes the feed-forward NN with delay, so the only difference is the physics term. We use $w=1$, Adam and 10,000 epochs. In one variant the PINC also learns its own constants during training. Hover has only about 290 training steps, so there the network outputs the next state and trains for 20,000 epochs.
 
 Four training choices matter. \emph{Normalisation:} all inputs and outputs are scaled to about $-1\ldots1$; otherwise the rate (4\,rad/s) drowns the command (0.06). \emph{Vanishing gradient:} tanh goes flat for big inputs and learning stops; scaled inputs, a shallow network and predicting the change avoid it. \emph{Why tanh:} the physics loss needs derivatives of the network, and training differentiates once more. ReLU's second derivative is zero, so physics could not teach it; tanh is smooth. \emph{Seeds:} every network is trained 5 times from different random starts, and we report the mean (and how many runs worked).
 
@@ -291,22 +291,22 @@ Hover, simulation fit & 3.75 & 0.12 & 190 \\
 \end{table}
 
 \subsection{Motors Off}
-Fig.~\ref{fig:motorsoff} shows a 6\,s forward run on the unseen flight impulse\_5. The first four bars are the same solver; only the constants differ. The published constants score 0\%, the hand method 83.1\%, the inverse PINN 94.7\% and the simulation fit 96.9\%. The PINC reaches 99.2\% and the plain NN 99.8\%. With plenty of clean data, everything fitted works, and the plain NN is slightly best.
+Fig.~\ref{fig:motorsoff} shows a 6\,s forward run on the unseen flight impulse\_5. The first four bars are the same solver; only the constants differ. The published constants score 0\%, the hand method 83.1\%, the inverse PINN 94.7\% and the simulation fit 96.9\%. The PINC reaches 99.2\% and the feed-forward NN with delay 99.8\%. With plenty of clean data, everything fitted works, and the feed-forward NN with delay is slightly best.
 
 \Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.95\columnwidth]{figures/fig_motorsoff.png}
 {Motors off: VAF of a 6\,s forward run on the unseen flight impulse\_5. In brackets: the constants $\omega_n/\xi/\mu$ from job 1. Networks: mean of 5 runs.\label{fig:motorsoff}}
 
 \subsection{Hover: Little Data}
-With the motors on, each flight gives only 1.5\,s. Fig.~\ref{fig:hover} shows the forward runs on the two unseen hover flights. The published constants give 0\%. The hand method, whose constants come from the motors-off pushes, gives 59.5\% and 43.6\%. The simulation fit gives 56.1\% and 97.4\%. The PINC is best on both flights, 65.6\% and 98.9\%; the plain NN gets 58.9\% and 97.9\%. doublet\_5 is a hard flight for every model; even the equation reaches only 56\%. When data is scarce, the physics term helps.
+With the motors on, each flight gives only 1.5\,s. Fig.~\ref{fig:hover} shows the forward runs on the two unseen hover flights. The published constants give 0\%. The hand method, whose constants come from the motors-off pushes, gives 59.5\% and 43.6\%. The simulation fit gives 56.1\% and 97.4\%. The PINC is best on both flights, 65.6\% and 98.9\%; the feed-forward NN with delay gets 58.9\% and 97.9\%. doublet\_5 is a hard flight for every model; even the equation reaches only 56\%. When data is scarce, the physics term helps.
 
 \Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.95\columnwidth]{figures/fig_hover.png}
 {Hover: VAF of a 1.5\,s forward run on the unseen flights doublet\_5 and doublet\_6.\label{fig:hover}}
 
 \subsection{Hover: Commands Never Flown}
-A controller will ask the model about commands it never saw, so we made two: the same doublet 1.5 times bigger, and holding the command 0.03 above trim for 1\,s. No drone flew these, so the reference is the solver with the hover constants (Fig.~\ref{fig:newcmd}). On the bigger doublet both networks keep up: PINC 99.7\%, plain NN 97.4\%. On the hold, the equation climbs to 38$^\circ$. The plain NN stalls near 20$^\circ$, because a push this long is not in its data, and scores 76.9\%. The PINC climbs to about 31$^\circ$ and scores 95.3\%, because its physics loss checks the equation at random states, including steady commands. Physics carries the model past its training data.
+A controller will ask the model about commands it never saw, so we made two: the same doublet 1.5 times bigger, and holding the command 0.03 above trim for 1\,s. No drone flew these, so the reference is the solver with the hover constants (Fig.~\ref{fig:newcmd}). On the bigger doublet both networks keep up: PINC 99.7\%, feed-forward NN with delay 97.4\%. On the hold, the equation climbs to 38$^\circ$. The feed-forward NN with delay stalls near 20$^\circ$, because a push this long is not in its data, and scores 76.9\%. The PINC climbs to about 31$^\circ$ and scores 95.3\%, because its physics loss checks the equation at random states, including steady commands. Physics carries the model past its training data.
 
 \Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=\columnwidth]{figures/fig_newcmd.png}
-{Commands never flown. Black: reference (solver with the hover constants). Blue: PINC, 5 runs. Red dashed: plain NN, 5 runs.\label{fig:newcmd}}
+{Commands never flown. Black: reference (solver with the hover constants). Blue: PINC, 5 runs. Red dashed: feed-forward NN with delay, 5 runs.\label{fig:newcmd}}
 
 \subsection{Direct Comparison with the Thesis}
 Table~\ref{tab:thesis} compares with the grey-box models of \cite{ghezzi2021} on our 2-DOF closed-loop flights, with the same method and score. The thesis constants do work on our attitude flights (98.3\% and 98.5\% on pitch), and all fitted models reach about 99.5\%. Our refit constants differ from the thesis ones ($\omega_n$ 27.4 vs 16.16, $\xi$ 0.95 vs 0.56): again, the constants belong to each rig.
@@ -326,18 +326,18 @@ Thesis constants & 98.3 / 98.5 & 92.9 & 27.5 & 0.0 \\
 Thesis model refit & 99.5 / 99.6 & 99.3 & 91.8 & 68.5 \\
 PINC & 99.31 / 99.40 & 99.35 & 95.95 & 86.75 \\
 PINC, learns constants & -- & 99.2 & -- & 94.1 \\
-Plain NN & 99.66 / 99.59 & 99.6* & 98.3* & 96.4* \\
+Feed-forward NN with delay & 99.66 / 99.59 & 99.6* & 98.3* & 96.4* \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-On position, all good models reach about 99\% on $x$, like the thesis. The hard score is acceleration (Fig.~\ref{fig:acc}): the thesis reports 58.7\%, our refit of its model gives 68.5\% and the PINC 86.7\%. When the PINC also learns its own constants it reaches 94.1\%, close to the plain NN (96.4\%), and all 5 runs work. The plain NN is best when it works, but 1 of its 5 runs diverged (Fig.~\ref{fig:pos}). The PINC beats the refit at every smoothing we tried (0.22, 0.5 and 1.0\,s: 80, 87, 91\% against 51, 69, 81\%). The thesis acceleration may come from the accelerometer, while ours comes from smoothed speed, so the comparison with 58.7\% needs care.
+On position, all good models reach about 99\% on $x$, like the thesis. The hard score is acceleration (Fig.~\ref{fig:acc}): the thesis reports 58.7\%, our refit of its model gives 68.5\% and the PINC 86.7\%. When the PINC also learns its own constants it reaches 94.1\%, close to the feed-forward NN with delay (96.4\%), and all 5 runs work. The feed-forward NN with delay is best when it works, but 1 of its 5 runs diverged (Fig.~\ref{fig:pos}). The PINC beats the refit at every smoothing we tried (0.22, 0.5 and 1.0\,s: 80, 87, 91\% against 51, 69, 81\%). The thesis acceleration may come from the accelerometer, while ours comes from smoothed speed, so the comparison with 58.7\% needs care.
 
 \Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.95\columnwidth]{figures/fig_acc.png}
 {Closed-loop position: acceleration VAF on the unseen flight position\_2 (speed smoothed over 0.5\,s).\label{fig:acc}}
 
 \Figure[t!](topskip=0pt, botskip=0pt, midskip=0pt)[width=0.85\columnwidth]{figures/fig_pos.png}
-{Closed-loop position, unseen flight position\_2. The plain NN line is the 1 of 5 runs that diverged; the other 4 fit well.\label{fig:pos}}
+{Closed-loop position, unseen flight position\_2. The feed-forward NN with delay line is the 1 of 5 runs that diverged; the other 4 fit well.\label{fig:pos}}
 
 \subsection{Cart Friction}
 Predicting the cart position from the measured pitch with the simple cart model $\dot v=-\bar c v-\bar k\theta$ gives only 23\% on $x$. The published constants ($\bar k/\bar c$ = 4.748/1.168) give 0\%. The real cart rubs on its rails. Adding one constant rubbing force, $F_c\tanh(v/0.01)$, and a small level offset of the rig lifts the position VAF from 23\% to 91\% on position\_2 (Fig.~\ref{fig:friction}), and from 24\% to 56\% on velocity\_doublet\_4. This better equation is the next physics prior for the PINC on the full 2-DOF rig.
@@ -348,10 +348,10 @@ Predicting the cart position from the measured pitch with the simple cart model 
 % =====================================================================
 \section{Conclusion}
 \label{sec:conclusion}
-This work modelled the ANT-X 2-DOF drone rig from real flights and compared a PINC with a classical equation and a plain neural network, using the same method and score as the published grey-box study.
+This work modelled the ANT-X 2-DOF drone rig from real flights and compared a PINC with a classical equation and a feed-forward neural network with delay, using the same method and score as the published grey-box study.
 \begin{itemize}
 \item \textbf{Same equation, own constants.} The ANT-X equation is right: our method on their log gives their $\omega_n$ (3.445 vs 3.437). But our rig is stiffer and far more damped, so the constants must be found for each rig. The published set scores 0\% on our flights; the thesis attitude constants still reach 98\%.
-\item \textbf{Plain NN: best fit, fragile.} It gets the top score with plenty of data (99.8\% motors off), but 1 of 5 runs diverged on position and it drifts on commands it never saw (76.9\% on the hold).
+\item \textbf{Feed-forward NN with delay: best fit, fragile.} It gets the top score with plenty of data (99.8\% motors off), but 1 of 5 runs diverged on position and it drifts on commands it never saw (76.9\% on the hold).
 \item \textbf{PINC: reliable.} It never failed, was best on hover (65.6\% and 98.9\%), held up on new commands (95.3\%) and beat the thesis model on acceleration (87\%, 94\% with learned constants, against 59\%).
 \end{itemize}
 Physics buys reliability, not raw accuracy. For a simulator that a controller relies on, the PINC is the safest choice.

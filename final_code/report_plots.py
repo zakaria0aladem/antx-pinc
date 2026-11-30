@@ -28,7 +28,7 @@ os.makedirs(OUT, exist_ok=True)
 DT = 0.02                 # one step = 0.02 s (50 Hz)
 TAU = 0.02                # motor delay of the rig = exactly one step
 SEEDS = [0, 1, 2, 3, 4]   # every network is trained 5 times, from 5 random starts
-EPOCHS = 10000            # training steps for each PINC / plain NN
+EPOCHS = 10000            # training steps for each PINC / feed-forward NN with delay
 
 # VAF score in %: 100 = perfect, 0 = no better than a flat line
 vaf = lambda y, y_model: max(1 - np.var(y - y_model) / np.var(y), 0) * 100
@@ -223,7 +223,7 @@ print(table.round(4))
 
 
 # ======================================================================
-# Batch 8: The PINC (and the plain NN)
+# Batch 8: The PINC (and the feed-forward NN with delay)
 # ======================================================================
 class StepNet(torch.nn.Module):
     # Network: (z, v, u, u_before, dt)  ->  (z, v) after time dt inside one step
@@ -326,14 +326,14 @@ def run_pinc(net, u_list, z0, v0):
 
 
 # ======================================================================
-# Batch 9: Train the PINC and the plain NN, test them on unseen flights
+# Batch 9: Train the PINC and the feed-forward NN with delay, test them on unseen flights
 # ======================================================================
 CASES = {
     'motors off': dict(flights=IMPULSE, train=TRAIN_IMP, test=TEST_IMP, accel=accel_pitch, tau=TAU, constants=P_IMP),
     'CL position': dict(flights=POSITION, train=TRAIN_POS, test=TEST_POS, accel=accel_cl, tau=0.0, constants=P_POS),
 }
 NETWORKS = {
-    'plain NN': dict(w_phys=0.0),
+    'feed-forward NN with delay': dict(w_phys=0.0),
     'PINC': dict(w_phys=1.0),
     'PINC, learned constants': dict(w_phys=1.0, learn=True),
 }
@@ -500,9 +500,9 @@ def train_pinc_hover(constants, seed=0, epochs=20000, lr=1e-3, w_phys=1.0, n_phy
     return net, time.perf_counter() - start_time
 
 
-RUNS_HOV = {'PINC': [], 'plain NN': []}
+RUNS_HOV = {'PINC': [], 'feed-forward NN with delay': []}
 for s in SEEDS:
-    for label, w in [('PINC', 1.0), ('plain NN', 0.0)]:
+    for label, w in [('PINC', 1.0), ('feed-forward NN with delay', 0.0)]:
         net, secs = train_pinc_hover(P_HOV, seed=s, w_phys=w)
         RUNS_HOV[label].append(net)
         print(label, 'seed', s, f'[{secs:.0f} s]')
@@ -529,12 +529,12 @@ for n in TEST_HOV:
     for label, constants in [('solver, ANT-X published constants', dict(wn=3.437, xi=0.0836, mu=358.5)),
                              ('solver, hand-method constants', HAND)]:
         rows.append(dict(test=n, model=label, VAF=vaf(f.z.values, run_open_from_rest(f.u.values, f, constants)), std=0.0))
-    for label in ['PINC', 'plain NN']:
+    for label in ['PINC', 'feed-forward NN with delay']:
         v = [vaf(f.z.values, run_pinc(net, f.u.values, f.z[0], f.v[0])[0]) for net in RUNS_HOV[label]]
         rows.append(dict(test=n, model=label + ' (5 seeds)', VAF=np.mean(v), std=np.std(v)))
 for name, u_new in NEW.items():
     reference = run_open(u_new, f6.z[0], f6.v[0], accel_pitch, P_HOV, 0.0)[0]   # no flight: the equation is the reference
-    for label in ['PINC', 'plain NN']:
+    for label in ['PINC', 'feed-forward NN with delay']:
         v = [vaf(reference, run_pinc(net, u_new, f6.z[0], f6.v[0])[0]) for net in RUNS_HOV[label]]
         rows.append(dict(test='new command: ' + name, model=label + ' (5 seeds)', VAF=np.mean(v), std=np.std(v)))
 
@@ -635,13 +635,13 @@ plt.tight_layout(); plt.savefig(OUT + 'fig_same_push.png', dpi=200); plt.close()
 # ---- Figure: motors off, VAF on the unseen flight impulse_5 ----
 z_hand = run_open(IMPULSE['impulse_5'].u.values, IMPULSE['impulse_5'].z[0], IMPULSE['impulse_5'].v[0],
                   accel_pitch, dict(HAND, th0=0.0), TAU)[0]
-labels = ['solver, ANT-X published', 'solver, hand method', 'solver, inverse PINN', 'solver, simulation fit', 'PINC (5 seeds)', 'plain NN (5 seeds)']
+labels = ['solver, ANT-X published', 'solver, hand method', 'solver, inverse PINN', 'solver, simulation fit', 'PINC (5 seeds)', 'feed-forward NN with delay (5 seeds)']
 values = [number(VAF_TABLE, 'impulse_5', 'solver, ANT-X published constants'),
           vaf(IMPULSE['impulse_5'].z.values, z_hand),
           number(VAF_TABLE, 'impulse_5', 'solver, inverse-PINN constants'),
           number(VAF_TABLE, 'impulse_5', 'solver, simulation-fit constants'),
           number(VAF_TABLE, 'impulse_5', 'PINC (5 seeds)'),
-          number(VAF_TABLE, 'impulse_5', 'plain NN (5 seeds)')]
+          number(VAF_TABLE, 'impulse_5', 'feed-forward NN with delay (5 seeds)')]
 plt.figure(figsize=(6, 4))
 bars = plt.barh(labels[::-1], values[::-1])
 plt.bar_label(bars, fmt='%.1f')
@@ -650,7 +650,7 @@ plt.tight_layout(); plt.savefig(OUT + 'fig_motors_off_vaf.png', dpi=200); plt.cl
 REPORT = [dict(figure='motors off', model=l, VAF=round(x, 1)) for l, x in zip(labels, values)]
 
 # ---- Figure: hover, VAF on the unseen flights doublet_5 and doublet_6 ----
-models = ['solver, ANT-X published constants', 'solver, hand-method constants', 'solver, simulation-fit constants', 'PINC (5 seeds)', 'plain NN (5 seeds)']
+models = ['solver, ANT-X published constants', 'solver, hand-method constants', 'solver, simulation-fit constants', 'PINC (5 seeds)', 'feed-forward NN with delay (5 seeds)']
 fig, ax = plt.subplots(1, 2, figsize=(9, 4), sharey=True)
 for a, n in zip(ax, TEST_HOV):
     values = [HOVER_TABLE[(HOVER_TABLE.test == n) & (HOVER_TABLE.model == m)].VAF.iloc[0] for m in models]
@@ -665,7 +665,7 @@ fig, ax = plt.subplots(1, 2, figsize=(10, 3.8))
 for a, (name, u_new) in zip(ax, NEW.items()):
     reference = run_open(u_new, f6.z[0], f6.v[0], accel_pitch, P_HOV, 0.0)[0]
     a.plot(f6.t, np.degrees(reference), 'k', lw=2, label='reference: equation')
-    for label, style in [('PINC', 'C0-'), ('plain NN', 'C3--')]:
+    for label, style in [('PINC', 'C0-'), ('feed-forward NN with delay', 'C3--')]:
         for i, net in enumerate(RUNS_HOV[label]):
             a.plot(f6.t, np.degrees(run_pinc(net, u_new, f6.z[0], f6.v[0])[0]), style, lw=1,
                    label=label + ' (5 seeds)' if i == 0 else None)
@@ -675,12 +675,12 @@ plt.tight_layout(); plt.savefig(OUT + 'fig_new_commands.png', dpi=200); plt.clos
 
 # ---- Figure: closed-loop position, acceleration VAF on the unseen flight position_2 ----
 f = POSITION['position_2']
-acc_nn = [vaf(acc(f.v.values), acc(run_pinc(net, f.u.values, f.z[0], f.v[0])[1])) for net, _ in RUNS[('CL position', 'plain NN')]]
-x_nn = [vaf(f.z.values, run_pinc(net, f.u.values, f.z[0], f.v[0])[0]) for net, _ in RUNS[('CL position', 'plain NN')]]
+acc_nn = [vaf(acc(f.v.values), acc(run_pinc(net, f.u.values, f.z[0], f.v[0])[1])) for net, _ in RUNS[('CL position', 'feed-forward NN with delay')]]
+x_nn = [vaf(f.z.values, run_pinc(net, f.u.values, f.z[0], f.v[0])[0]) for net, _ in RUNS[('CL position', 'feed-forward NN with delay')]]
 good = [a for a, x in zip(acc_nn, x_nn) if x > 50]                # seeds that did not diverge
 acc_learn = [vaf(acc(f.v.values), acc(run_pinc(net, f.u.values, f.z[0], f.v[0])[1])) for net, _ in RUNS[('CL position', 'PINC, learned constants')]]
 labels = ['thesis, its own flights (reported)', 'solver, thesis constants', 'solver, simulation fit (refit)',
-          'PINC (5 seeds)', 'PINC, learned constants (median of 5)', f'plain NN ({len(good)} of 5 seeds)']
+          'PINC (5 seeds)', 'PINC, learned constants (median of 5)', f'feed-forward NN with delay ({len(good)} of 5 seeds)']
 values = [58.72,                                                   # quoted from the Ghezzi thesis
           number(VAF_TABLE, 'position_2', 'solver, thesis constants (Ghezzi)', 'VAF_acc'),
           number(VAF_TABLE, 'position_2', 'solver, simulation-fit constants', 'VAF_acc'),
@@ -699,7 +699,7 @@ plt.plot(f.t, f.u, color='gray', lw=1, label='setpoint')
 plt.plot(f.t, f.z, 'k', lw=2, label='measured (unseen)')
 plt.plot(f.t, run_open(f.u.values, f.z[0], f.v[0], accel_cl, dict(wn=3.47, xi=0.84), 0.0)[0], ':', label='thesis constants')
 plt.plot(f.t, run_open(f.u.values, f.z[0], f.v[0], accel_cl, P_POS, 0.0)[0], '--', label='simulation fit (refit)')
-for label, style in [('PINC', 'C0-'), ('plain NN', 'C3--')]:
+for label, style in [('PINC', 'C0-'), ('feed-forward NN with delay', 'C3--')]:
     for i, (net, _) in enumerate(RUNS[('CL position', label)]):
         plt.plot(f.t, run_pinc(net, f.u.values, f.z[0], f.v[0])[0], style, lw=1, label=label + ' (5 seeds)' if i == 0 else None)
 plt.xlabel('t [s]'); plt.ylabel('x [m]'); plt.title('closed-loop position: position_2')
