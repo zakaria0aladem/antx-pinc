@@ -8,12 +8,12 @@ The saved notebook already shows all its outputs. To run it again:
 
 A full run takes about 1 hour on a 4-core CPU. Almost all of that time is spent training the networks: 5 random starts (seeds) per network.
 
-| Slide | Section of the notebook | Output |
+| Slide | Batch of the notebook | Output |
 |---|---|---|
-| 12 motors off | 5 (constants), 6 (VAF) | `final_vaf.csv` |
-| 13 hover, unseen flights | 7 | `final_hover_vaf.csv` |
-| 14 hover, commands never flown | 7 | `final_hover_vaf.csv` |
-| 15 closed-loop position | 6 | `final_vaf.csv` |
-| 16 cart friction | 8 | table in the notebook |
+| 12 motors off | 5, 7 (constants), 9 (VAF) | `final_vaf.csv` |
+| 13 hover, unseen flights | 10 | `final_hover_vaf.csv` |
+| 14 hover, commands never flown | 10 | `final_hover_vaf.csv` |
+| 15 closed-loop position | 9 | `final_vaf.csv` |
+| 16 cart friction | 11 | table in the notebook |
 
 Data used: `data/clean/1dof`, `data/clean/2dof` (cleaned flights, 250 Hz) and `data/1dof` (raw hover flights and the flight summary).
