@@ -15,5 +15,5 @@ Items
   6  two-output inverse PINN t -> (theta, x) with both equations vs two separate inverse PINNs
   Every setting: output error, equation error, inverse PINN, PINC where relevant.
 
-Size: 899 jobs, about 207 core-hours, about 3.5 h on 15 nodes (part A alone 74, part B alone 133).
+Size: 899 jobs, about 207 core-hours, about 3.5 to 7 h on 15 nodes (4 vCPU may be only 2 real cores) (part A alone 74, part B alone 133).
 Jobs already in results/ are skipped, so sending the same sbatch again only runs what is missing.

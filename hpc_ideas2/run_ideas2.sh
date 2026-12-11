@@ -6,7 +6,7 @@
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=14G
-#SBATCH --time=06:00:00
+#SBATCH --time=08:00:00
 #SBATCH --array=0-14
 #SBATCH --output=logs/ideas2_%A_%a.log
 # 15 tasks x 4 CPU cores; each runs 1/15 of the jobs, 4 at a time (the GPU is not used)
