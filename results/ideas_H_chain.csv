@@ -1,0 +1,4 @@
+model,velocity_doublet_4 theta,velocity_doublet_4 x,position_2 theta,position_2 x
+solver (pitch + friction cart),23.6,13.1,23.2,85.1
+chain PINC (5 seeds),59.8 ± 7.4 (4/5 ok),66.4 ± 5.5 (5/5 ok),26.0 ± 4.2 (0/5 ok),95.4 ± 0.8 (5/5 ok)
+plain NN (5 seeds),36.9 ± 31.4 (3/5 ok),89.5 ± 5.7 (5/5 ok),0.0 ± 0.0 (0/5 ok),86.5 ± 12.0 (5/5 ok)

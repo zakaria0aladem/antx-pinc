@@ -1,0 +1,11 @@
+test,model,VAF_x,VAF_v
+velocity_doublet_4,"output error, linear",24.2,86.7
+velocity_doublet_4,"output error, friction",58.4,91.6
+velocity_doublet_4,"PINC, linear equation (5 seeds)",54.3 ± 13.9 (3/5 ok),94.7 ± 1.7 (5/5 ok)
+velocity_doublet_4,"PINC, friction equation (5 seeds)",50.5 ± 11.3 (1/5 ok),95.4 ± 0.9 (5/5 ok)
+velocity_doublet_4,plain NN (5 seeds),6.0 ± 12.0 (0/5 ok),70.5 ± 1.6 (5/5 ok)
+position_2,"output error, linear",24.1,61.1
+position_2,"output error, friction",91.1,94.9
+position_2,"PINC, linear equation (5 seeds)",31.3 ± 38.4 (2/5 ok),34.7 ± 42.5 (2/5 ok)
+position_2,"PINC, friction equation (5 seeds)",51.8 ± 42.5 (3/5 ok),72.9 ± 36.6 (4/5 ok)
+position_2,plain NN (5 seeds),0.0 ± 0.0 (0/5 ok),0.0 ± 0.0 (0/5 ok)

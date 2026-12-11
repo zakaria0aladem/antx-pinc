@@ -1,0 +1,20 @@
+case,method,seed,wn,xi,mu,VAF_test
+motors off,output error,-,4.081,0.213,78.241,96.995
+motors off,equation error,-,4.019,0.145,63.608,92.159
+motors off,inverse PINN,0,4.025,0.156,62.668,93.962
+motors off,inverse PINN,1,4.022,0.154,61.681,93.714
+motors off,inverse PINN,2,4.026,0.156,62.67,93.951
+motors off,"inverse PINN, mask 0.04 s",0,4.058,0.17,70.826,95.202
+motors off,"inverse PINN, mask 0.04 s",1,4.057,0.17,72.137,94.919
+motors off,"inverse PINN, mask 0.04 s",2,4.058,0.17,71.786,95.025
+motors off,"inverse PINN, mask 0.02 s",0,4.053,0.169,68.98,95.211
+motors off,"inverse PINN, mask 0.08 s",0,4.059,0.17,82.497,90.396
+CL position,output error,-,2.298,1.142,,99.291
+CL position,inverse PINN,0,1.24,0.54,,96.7
+CL position,inverse PINN,1,1.302,0.566,,97.311
+CL position,inverse PINN,2,1.301,0.566,,97.314
+CL position,"inverse PINN, mask 0.2 s",0,1.471,0.665,,98.563
+CL position,"inverse PINN, mask 0.2 s",1,1.443,0.68,,98.628
+CL position,"inverse PINN, mask 0.2 s",2,1.469,0.685,,98.684
+CL position,"inverse PINN, mask 0.1 s",0,1.385,0.616,,98.062
+CL position,"inverse PINN, mask 0.4 s",0,1.266,0.712,,98.107

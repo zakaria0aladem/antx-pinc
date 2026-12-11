@@ -1,0 +1,41 @@
+case,method,seed,wn,xi,mu,VAF_test
+motors off,output error,-,4.081,0.213,78.241,96.995
+motors off,report setting (Batch 7),0,4.025,0.156,62.668,93.962
+motors off,report setting (Batch 7),1,4.022,0.154,61.681,93.714
+motors off,report setting (Batch 7),2,4.026,0.156,62.67,93.951
+motors off,4 layers,0,4.044,0.166,68.144,94.926
+motors off,4 layers,1,4.036,0.162,65.963,94.636
+motors off,4 layers,2,4.042,0.165,67.637,94.859
+motors off,10k steps,0,3.972,0.127,46.999,87.352
+motors off,10k steps,1,3.971,0.127,47.012,87.369
+motors off,10k steps,2,3.972,0.129,47.516,87.733
+motors off,w_data 1,0,3.724,0.216,1.954,4.837
+motors off,w_data 30,0,3.776,0.175,7.978,22.296
+motors off,w_data 300,0,3.995,0.168,56.402,93.196
+motors off,w_data 1,1,3.728,0.199,0.631,1.349
+motors off,w_data 1,2,3.681,0.23,1.083,2.34
+motors off,"new defaults (4 layers, 10k, w_data 1)",0,3.72,0.253,10.351,23.923
+motors off,"new defaults (4 layers, 10k, w_data 1)",1,3.463,0.337,23.652,42.322
+motors off,"new defaults (4 layers, 10k, w_data 1)",2,2.761,0.262,18.51,22.813
+motors off,"new defaults (4 layers, 10k, w_data 1)",3,3.475,0.378,17.107,30.363
+motors off,"new defaults (4 layers, 10k, w_data 1)",4,3.656,0.316,17.509,34.296
+CL position,output error,-,2.298,1.142,,99.291
+CL position,report setting (Batch 7),0,1.24,0.54,,96.7
+CL position,report setting (Batch 7),1,1.302,0.566,,97.311
+CL position,report setting (Batch 7),2,1.301,0.566,,97.314
+CL position,4 layers,0,1.259,0.549,,96.922
+CL position,4 layers,1,1.292,0.561,,97.216
+CL position,4 layers,2,1.265,0.552,,96.985
+CL position,10k steps,0,1.19,0.518,,96.079
+CL position,10k steps,1,1.234,0.54,,96.687
+CL position,10k steps,2,1.228,0.537,,96.606
+CL position,w_data 1,0,0.839,0.441,,89.858
+CL position,w_data 30,0,1.211,0.579,,97.081
+CL position,w_data 300,0,1.246,0.557,,96.985
+CL position,w_data 1,1,0.832,0.439,,89.676
+CL position,w_data 1,2,0.83,0.435,,89.488
+CL position,"new defaults (4 layers, 10k, w_data 1)",0,0.92,0.492,,92.652
+CL position,"new defaults (4 layers, 10k, w_data 1)",1,0.948,0.506,,93.385
+CL position,"new defaults (4 layers, 10k, w_data 1)",2,0.954,0.511,,93.573
+CL position,"new defaults (4 layers, 10k, w_data 1)",3,0.832,0.454,,90.109
+CL position,"new defaults (4 layers, 10k, w_data 1)",4,0.951,0.514,,93.578

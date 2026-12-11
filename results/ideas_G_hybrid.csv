@@ -1,0 +1,3 @@
+test,model,VAF_x,VAF_v
+velocity_doublet_4,hybrid PINC (5 seeds),64.9 ± 14.3 (4/5 ok),96.8 ± 0.8 (5/5 ok)
+position_2,hybrid PINC (5 seeds),52.3 ± 29.0 (3/5 ok),66.9 ± 34.4 (4/5 ok)
