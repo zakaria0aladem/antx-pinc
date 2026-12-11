@@ -1,5 +1,5 @@
 # Ideas 1-6 on the ANT-X flights we already have, one change at a time, 20 seeds.
-# Run:  python ideas2_hpc.py <part all, A or B> <task> <ntasks>
+# Run:  python ideas2_hpc.py <part all, A, B or L> <task> <ntasks>
 #       python ideas2_hpc.py all -1 15   -> prints how many jobs there are and the core-hours (quick check, no training)
 #       python ideas2_hpc.py test 0 1    -> runs a few tiny jobs of every kind (50x shorter trainings)
 # Each job writes one line per result to results/<part>_task_<N>.jsonl. Jobs already in results/ are skipped,
@@ -8,6 +8,7 @@
 # Part A: 1 inverse PINN -> PINC pipeline, 2 error vs horizon, 3 strict ladder (pitch + cart),
 #         5 gyro rate in the inverse-PINN loss, 6 two-output inverse PINN (pitch + cart together)
 # Part B: 4 delay x motor-lag grid (5 x 5)
+# Part L: 6b ladder of data losses x physics losses (also inside A and all)
 import os, sys, json, glob, time
 from functools import lru_cache
 from multiprocessing import Pool
@@ -546,6 +547,82 @@ def job_joint(seed):
     return rows
 
 
+# item 6b: ladder of data losses x physics losses, one piece added per rung (one network t -> (theta, x) every time)
+# data: theta, q (gyro), x, v (cart speed); physics: P = pitch equation (driven by M), C = cart equation
+# C is driven by the network's theta, except rung 2 where the measured theta drives it (cart alone)
+RUNGS = {
+    '1 data theta + P': (('th',), ('P',), False),
+    '2 data x + C (measured theta drives C)': (('x',), ('C',), True),
+    '3 data x + P + C (theta hidden, kbar fixed)': (('x',), ('P', 'C'), False),
+    '4 data theta + P + C (x hidden)': (('th',), ('P', 'C'), False),
+    '5 data theta + x + P + C': (('th', 'x'), ('P', 'C'), False),
+    '6 rung 5 + gyro q': (('th', 'x', 'q'), ('P', 'C'), False),
+    '7 rung 6 + cart speed v': (('th', 'x', 'q', 'v'), ('P', 'C'), False),
+}
+DATA_SCALE = dict(th=SCALE, x=SCALE, q=SCALE * 4.0, v=SCALE * 2.0)     # each data term divided by its own scale
+CART_KEYS = ['kbar', 'cbar', 'Fc', 'thb']
+
+
+def train_inverse_rung(seg, rung, seed=0, steps=INV_STEPS, w_data=W_DATA):
+    data_terms, phys_terms, measured_theta = RUNGS[rung]
+    torch.manual_seed(seed)
+    t = seg.t.values - seg.t.values[0]
+    tt, uu = T_(t), T_(seg.u.values)
+    meas = dict(th=T_(seg.th.values), q=T_(seg.q.values), x=T_(seg.x.values - seg.x.values[0]), v=T_(seg.v.values))
+    net = PitchNet3(t[-1], SCALE, outputs=2)
+    keys = (list(FULL) if 'P' in phys_terms else []) + (CART_KEYS if 'C' in phys_terms else [])
+    fixed = {}
+    if rung.startswith('3'):                          # x alone only fixes mu * kbar, so kbar is held at the output-error value
+        keys.remove('kbar')
+        fixed['kbar'] = output_error_cart(CART_VARIANTS['linear + friction + offset'])['kbar']
+    start = dict(START, mu=150.0)
+    hat = {k: torch.nn.Parameter(torch.tensor(float(np.log(start[k]) if k in POSITIVE else start[k]))) for k in keys}
+    now = lambda: {**fixed, **{k: (p.exp() if k in POSITIVE else p) for k, p in hat.items()}}
+    opt = torch.optim.Adam(list(net.parameters()) + list(hat.values()), lr=1e-3)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=1e-3 / 20)
+    for i in range(steps):
+        opt.zero_grad()
+        t_phys = tt.clone().requires_grad_(True)
+        out = net(t_phys)
+        th, x = out[:, 0:1], out[:, 1:2]
+        q, xd = derivative(th, t_phys), derivative(x, t_phys)
+        qd, xdd = derivative(q, t_phys), derivative(xd, t_phys)
+        net_sig = dict(th=th, q=q, x=x, v=xd)
+        c = now()
+        physics = torch.tensor(0.0)
+        if 'P' in phys_terms:
+            physics = physics + (((qd - accel_ladder(th, q, uu, **{k: c[k] for k in FULL})) / SCALE)**2).mean()
+        if 'C' in phys_terms:
+            drive = meas['th'] if measured_theta else th
+            physics = physics + (((xdd - accel_cart_torch(x, xd, drive, **{k: c[k] for k in CART_KEYS})) / SCALE)**2).mean()
+        data = torch.tensor(0.0)
+        for s_ in data_terms:
+            data = data + (((net_sig[s_] - meas[s_]) / DATA_SCALE[s_])**2).mean()
+        loss = physics + w_data * data
+        loss.backward()
+        opt.step()
+        sched.step()
+    with torch.no_grad():
+        out = net(tt)
+    hidden = {}
+    if 'th' not in data_terms and 'P' in phys_terms:
+        hidden['VAF_hidden_theta'] = vaf(seg.th.values, out[:, 0].numpy())
+    if 'x' not in data_terms and 'C' in phys_terms and not measured_theta:
+        hidden['VAF_hidden_x'] = vaf(seg.x.values, out[:, 1].numpy())
+    return {k: float(x.detach()) if torch.is_tensor(x) else float(x) for k, x in now().items()}, hidden
+
+
+def job_rung(rung, seed):
+    # 4 busiest 5 s segments, constants averaged; missing equation filled with its output-error constants for the chain score
+    fits = [train_inverse_rung(busiest_segment(n), rung, seed=seed) for n in TRAIN_CART]
+    c = {k: float(np.mean([f[0][k] for f in fits])) for k in fits[0][0]}
+    hidden = {k: float(np.mean([f[1][k] for f in fits])) for k in fits[0][1]}
+    P = {k: c[k] for k in FULL} if 'k' in c else output_error_chain_pitch()
+    C = {k: c[k] for k in CART_KEYS} if 'cbar' in c else output_error_cart(CART_VARIANTS['linear + friction + offset'])
+    filled = ' (pitch from output error)' if 'k' not in c else (' (cart from output error)' if 'cbar' not in c else '')
+    return [dict(method='inverse PINN rung' + filled, **c, **wn_xi(c), **hidden, **chain_vaf(P, C))]
+
+
 def job_chain_reference():
     P, C = output_error_chain_pitch(), output_error_cart(CART_VARIANTS['linear + friction + offset'])
     return [dict(method='output error (2 s windows pitch, whole-flight cart)', **P, **wn_xi(P), **C, **chain_vaf(P, C))]
@@ -570,6 +647,10 @@ def all_jobs(part):
             jobs.append(dict(item='5 rate', kind='rate', setting='CL position', seed=seed, cost=16))
             jobs.append(dict(item='6 joint', kind='joint', setting='2-DOF', seed=seed, cost=16))
         jobs.append(dict(item='6 joint', kind='chain_reference', setting='2-DOF', seed=-1, cost=1))
+    if part in ('all', 'A', 'L', 'test'):
+        for rung in RUNGS:
+            for seed in SEEDS:
+                jobs.append(dict(item='6b loss ladder', kind='rung', setting=rung, seed=seed, cost=8))
     if part in ('all', 'B', 'test'):
         for name, s in GRID.items():
             jobs.append(dict(item='4 delay x lag', kind='classical', setting=name, seed=-1, cost=1))
@@ -580,7 +661,7 @@ def all_jobs(part):
     if part == 'test':                                          # one job of every kind, seed 0
         seen, keep = set(), []
         for j in jobs:
-            key = (j['item'], j['kind'], j['setting'] == 'default (spring, damping, offset, 20 ms delay)')
+            key = (j['item'], j['kind'], j['setting'] == 'default (spring, damping, offset, 20 ms delay)', j['setting'] if j['kind'] == 'rung' else '')
             if key not in seen and j['seed'] in (-1, 0):
                 seen.add(key)
                 keep.append(j)
@@ -606,6 +687,8 @@ def run(job):
         rows = job_rate(name, seed)
     elif k == 'joint':
         rows = job_joint(seed)
+    elif k == 'rung':
+        rows = job_rung(name, seed)
     else:
         rows = job_chain_reference()
     secs = time.perf_counter() - started
