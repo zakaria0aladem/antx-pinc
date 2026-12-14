@@ -229,7 +229,7 @@ class StepNet(torch.nn.Module):
         return z + self.change[0] * out[:, 0:1], v + self.change[1] * out[:, 1:2]
 
 
-def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=1.0, n_phys=2000, every=1, learn=None):
+def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=1.0, n_phys=2000, every=1, learn=None, n_pairs=None):
     # w_phys = 0 -> plain NN (data only); every = keep every k-th pair (data size);
     # learn = start values -> the constants are trained together with the network (PINC learns its constants); returns (net, constants)
     torch.manual_seed(seed)
@@ -239,6 +239,8 @@ def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=
         z, v, u = p.z.values, p.v.values, p.u.values
         rows.append(np.column_stack([z[1:-1], v[1:-1], u[1:-1], u[:-2], z[2:], v[2:]]))
     A = np.vstack(rows)[::every]
+    if n_pairs is not None:                     # sparse data: only this many one-step examples, picked at random
+        A = A[rng.choice(len(A), min(n_pairs, len(A)), replace=False)]
     z0, v0, u0, ub0, z1, v1 = [torch.tensor(A[:, i], dtype=torch.float32).view(-1, 1) for i in range(6)]
     d = (A[:, 4:6] - A[:, :2]).std(0) + 1e-9
     low, high = A[:, :4].min(0), A[:, :4].max(0)
@@ -305,6 +307,9 @@ def scores(dof, part, play, tau=TAU, Tm=0.0, groups=None):
         pred = play(wins)
         meas = np.concatenate([w.z.values for w in wins])
         row = dict(test=g, VAF=vaf(meas, np.concatenate(pred)))
+        # long rollout: 5 s windows for the pitch, whole gap-free pieces for the cart
+        long_w = windows(tables, 250) if part == 'pitch' else [p for p in tables if len(p) >= 50]
+        row['VAF_long'] = vaf(np.concatenate([w.z.values for w in long_w]), np.concatenate(play(long_w)))
         # horizon: restart every 0.5 s inside each piece, error exactly h steps later
         hw = [p.iloc[i0:i0 + max(HORIZONS) + 1] for p in tables for i0 in range(0, len(p) - 6, 25)]
         hp = play(hw)
@@ -349,6 +354,7 @@ LEVELS = {
     '3 + spring': (('k', 'cd', 'mu', 'b'), 0.0, 0.0),
     '4 + 20 ms delay': (('k', 'cd', 'mu', 'b'), TAU, 0.0),
     '5 + 20 ms motor lag': (('k', 'cd', 'mu', 'b'), TAU, 0.02),
+    '4b no spring + 20 ms delay': (('cd', 'mu', 'b'), TAU, 0.0),          # hover: holding an angle needs no moment
     '5b + 30 ms motor lag': (('k', 'cd', 'mu', 'b'), TAU, 0.03),       # item 8 (mixed sets only)
     '5c + 40 ms motor lag': (('k', 'cd', 'mu', 'b'), TAU, 0.04),
 }
@@ -544,7 +550,7 @@ def job_grid_inverse(dof, part, train, level, every, seed, start_scale=1.0):
     start = {k: START[k] * start_scale if k != 'b' and k != 'thb' else START[k] for k in keys}
     inv = full_constants(inverse_pinn(tables, part, keys, start, seed, every), part)
     rows = [dict(model='inverse PINN (equation)', **inv, **r) for r in solver_scores(dof, part, inv, tau, Tm, groups)]
-    if level in (DEFAULT_LEVEL, 'cart') and every == 1 and start_scale == 1.0:
+    if level in (DEFAULT_LEVEL, '4b no spring + 20 ms delay', 'cart') and every == 1 and start_scale == 1.0:
         net = train_pinc(tables, EQ[part][1], inv, seed=seed)
         rows += [dict(model='PINC (inverse-PINN constants)', **r) for r in scores(dof, part, lambda w: run_windows_net(w, net), tau, Tm, groups)]
     return rows
@@ -805,18 +811,170 @@ def job_residuals(dof, part):
     return rows
 
 
+def job_net_level(dof, part, train, model, seed, level):
+    # PINC (output-error constants) with the constants of another equation level (here: hover without spring)
+    keys, tau, Tm = setting(part, level)
+    tables = group_pieces(dof, part, train_groups(dof, train), tau, Tm)
+    c = full_constants(output_error(dof, part, train, None, keys, tau, Tm), part)
+    net = train_pinc(tables, EQ[part][1], c, seed=seed)
+    return [dict(model=model + f' [{level}]', **c, **r) for r in scores(dof, part, lambda w: run_windows_net(w, net), tau, Tm, test_groups(dof, train))]
+
+
+SPARSE_PAIRS = [300, 75, 20, 8]                 # the idea-5 numbers of one-step examples (best PINC win on the November flights)
+SPARSE_SETS = {(1, 'pitch'): ['A impulse', 'C chirp', 'all mixed'], (2, 'pitch'): ['all mixed'], (2, 'cart'): ['all mixed']}
+
+
+def job_sparse(dof, part, train, model, seed, n_pairs):
+    # fewer data points: the networks get only n_pairs one-step examples; the equation's constants come from all the data
+    tables = group_pieces(dof, part, train_groups(dof, train))
+    if model == 'plain NN':
+        net = train_pinc(tables, None, {}, seed=seed, w_phys=0.0, n_pairs=n_pairs)
+        c = {}
+    elif model == 'PINC (learns its constants)':
+        net, c = train_pinc(tables, EQ[part][1], None, seed=seed, n_pairs=n_pairs, learn={k: START[k] for k in KEYS[part]})
+    else:
+        c = output_error(dof, part, train)
+        net = train_pinc(tables, EQ[part][1], c, seed=seed, n_pairs=n_pairs)
+    return [dict(model=model, n_pairs=n_pairs, **c, **r) for r in scores(dof, part, lambda w: run_windows_net(w, net), groups=test_groups(dof, train))]
+
+
+# ---- one PINC for the whole 2-DOF chain (motor M -> pitch -> cart), as in idea 8 of the November flights
+CHAIN_WIN = 100                                 # 2 s windows from the measured state
+
+
+def chain_tables(groups):
+    # 50 Hz tables with the 4 states and the felt motor command; pitch and cart pieces come from the same rows
+    out = []
+    names = [n for g in groups for n in (GROUPS[2][g] if g in GROUPS[2] else OLD[2][g])]
+    for n in names:
+        for p, c in zip(pieces(2, 'pitch', n), pieces(2, 'cart', n)):
+            out.append(pd.DataFrame(dict(t=p.t, th=p.z, q=p.v, x=c.z, v=c.v, u=p.u)))
+    return out
+
+
+def accel_chain(S, u, P, C, lib=np):
+    th, q, x, v = S[:, 0], S[:, 1], S[:, 2], S[:, 3]
+    cart = accel_cart_torch if lib is torch else accel_cart
+    return th, q, x, v, accel_pitch(th, q, u, **P), cart(x, v, th, **C)
+
+
+class ChainNet(torch.nn.Module):
+    # Network: (theta, q, x, v, u, u_before, dt) -> the 4 states after time dt
+    def __init__(self, mean, std, change):
+        super().__init__()
+        self.mean, self.std, self.change = mean, std, change
+        self.layers = torch.nn.Sequential(
+            torch.nn.Linear(7, 64), torch.nn.Tanh(),   # 7 inputs: 4 states, u, u_before, dt
+            torch.nn.Linear(64, 64), torch.nn.Tanh(),  # hidden layer 2
+            torch.nn.Linear(64, 64), torch.nn.Tanh(),  # hidden layer 3
+            torch.nn.Linear(64, 4))                    # 4 outputs: change of each state
+
+    def forward(self, s, u, ub, dt):
+        x = torch.cat([(s - self.mean[:4]) / self.std[:4], (u - self.mean[4]) / self.std[4],
+                       (ub - self.mean[5]) / self.std[5], dt / DT], dim=1)
+        return s + self.change * self.layers(x)
+
+
+def train_chain(tables, P, C, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=1.0, n_phys=2000):
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
+    rows = []
+    for f in tables:
+        S, u = f[['th', 'q', 'x', 'v']].values, f.u.values
+        rows.append(np.column_stack([S[1:-1], u[1:-1], u[:-2], S[2:]]))
+    A = np.vstack(rows)
+    s0, u0, ub0, s1 = [torch.tensor(a, dtype=torch.float32) for a in [A[:, :4], A[:, 4:5], A[:, 5:6], A[:, 6:10]]]
+    d = torch.tensor((A[:, 6:10] - A[:, :4]).std(0) + 1e-9, dtype=torch.float32)
+    low, high = A[:, :6].min(0), A[:, :6].max(0)
+    pad = 0.2 * (high - low)
+    net = ChainNet(torch.tensor(A[:, :6].mean(0), dtype=torch.float32), torch.tensor(A[:, :6].std(0) + 1e-6, dtype=torch.float32), d)
+    opt = torch.optim.Adam(net.parameters(), lr=lr)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs, eta_min=lr / 20)
+    for i in range(epochs):
+        opt.zero_grad()
+        s = net(s0, u0, ub0, torch.full_like(u0, DT))
+        data = (((s - s1) / d)**2).mean()
+        s = net(s0, u0, ub0, torch.zeros_like(u0))
+        start = (((s - s0) / d)**2).mean()
+        physics = torch.tensor(0.0)
+        if w_phys > 0:
+            made = torch.tensor(np.column_stack([rng.uniform(low[j] - pad[j], high[j] + pad[j], n_phys) for j in range(6)]), dtype=torch.float32)
+            dt = torch.tensor(rng.uniform(0, DT, n_phys), dtype=torch.float32).view(-1, 1).requires_grad_(True)
+            s = net(made[:, :4], made[:, 4:5], made[:, 5:6], dt)
+            ds = torch.cat([derivative(s[:, j:j + 1], dt) for j in range(4)], dim=1)
+            th, q, x, v, aq, av = accel_chain(s, made[:, 4], P, C, torch)
+            target = torch.stack([q, aq, v, av], dim=1)
+            physics = (((ds - target) * DT / d)**2).mean()
+        loss = data + start + w_phys * physics
+        loss.backward()
+        opt.step()
+        sched.step()
+    return net
+
+
+def chain_windows(tables):
+    return [f.iloc[i0:i0 + CHAIN_WIN] for f in tables for i0 in range(0, len(f), CHAIN_WIN) if len(f.iloc[i0:i0 + CHAIN_WIN]) >= 50]
+
+
+def play_chain(wins, step):
+    # free-run every window from its measured first state; step(S, u, ub) -> next S (all windows of one length at once)
+    out = [None] * len(wins)
+    by_len = {}
+    for i, w in enumerate(wins):
+        by_len.setdefault(len(w), []).append(i)
+    for n, idx in by_len.items():
+        U = np.array([wins[i].u.values for i in idx])
+        S = np.array([wins[i][['th', 'q', 'x', 'v']].values[0] for i in idx])
+        Z = [S]
+        for k in range(n - 1):
+            S = step(S, U[:, k], U[:, k - 1] if k > 0 else U[:, 0])
+            Z.append(S)
+        Z = np.stack(Z, axis=1)
+        for j, i in enumerate(idx):
+            out[i] = Z[j]
+    return out
+
+
+def chain_scores(play, train):
+    rows = []
+    for g in test_groups(2, train):
+        wins = chain_windows(chain_tables([g]))
+        pred = np.vstack(play(wins))
+        meas = np.vstack([w[['th', 'q', 'x', 'v']].values for w in wins])
+        rows.append(dict(test=g, VAF_theta=vaf(meas[:, 0], pred[:, 0]), VAF=vaf(meas[:, 2], pred[:, 2])))   # VAF = cart x
+    return rows
+
+
+def job_chain(train, model, seed):
+    P = output_error(2, 'pitch', train)
+    C = output_error(2, 'cart', train)
+    if model == 'solver (output-error constants)':
+        def step(S, u, ub):
+            th, q = solver_step(S[:, 0], S[:, 1], u, accel_pitch, P)
+            x, v = solver_step(S[:, 2], S[:, 3], S[:, 0], accel_cart, C)          # the cart feels the predicted pitch
+            return np.column_stack([th, q, x, v])
+    else:
+        net = train_chain(chain_tables(train_groups(2, train)), P, C, seed=seed, w_phys=0.0 if model == 'plain NN' else 1.0)
+
+        def step(S, u, ub):
+            with torch.no_grad():
+                t = lambda a: torch.tensor(a, dtype=torch.float32).view(len(S), -1)
+                return net(t(S), t(u), t(ub), torch.full((len(S), 1), DT)).numpy()
+    return [dict(model='chain ' + model, **r) for r in chain_scores(lambda w: play_chain(w, step), train)]
+
+
 def full_jobs():
     jobs = []
     add = lambda **j: jobs.append(j)
     # Part 1 (1-DOF): every equation level x every training input at size 1; data sizes at the default level
-    cells = [(lv, tr, 1) for lv in list(LEVELS)[:5] for tr in MAIN_SETS[1]]
+    cells = [(lv, tr, 1) for lv in list(LEVELS)[:6] for tr in MAIN_SETS[1]]
     cells += [(DEFAULT_LEVEL, tr, s) for tr in MAIN_SETS[1] for s in SIZES[1:]]
-    cells += [(lv, tr, 1) for lv in list(LEVELS)[5:] for tr in ('all mixed', 'hover mixed')]          # item 8
+    cells += [(lv, tr, 1) for lv in list(LEVELS)[6:] for tr in ('all mixed', 'hover mixed')]          # item 8
     for lv, tr, s in cells:
         add(kind='grid_classical', dof=1, part='pitch', train=tr, setting=lv, size=s, model='classical', seed=-1, cost=2)
         for seed in SEEDS:
             add(kind='grid_inverse', dof=1, part='pitch', train=tr, setting=lv, size=s, model='inverse PINN', seed=seed, cost=9 if (lv == DEFAULT_LEVEL and s == 1) else 6)
-            if lv in list(LEVELS)[:5]:
+            if lv in list(LEVELS)[:6]:
                 add(kind='grid_learn', dof=1, part='pitch', train=tr, setting=lv, size=s, model='PINC learns', seed=seed, cost=4)
     # Part 2/3 on 2-DOF: inverse PINN (+ PINC on its constants) and PINC learns, every training input
     for p in ['pitch', 'cart']:
@@ -851,6 +1009,23 @@ def full_jobs():
     add(kind='accel_oe', dof=2, part='cart', train='all mixed', setting='x + accelerometer', size=1, model='output error', seed=-1, cost=4)
     for seed in SEEDS:
         add(kind='accel', dof=2, part='cart', train='all mixed', setting='x + accelerometer', size=1, model='inverse PINN', seed=seed, cost=14)
+    # PINC on the no-spring (hover) equation, every 1-DOF training set
+    for tr in MAIN_SETS[1]:
+        for seed in SEEDS:
+            add(kind='net_level', dof=1, part='pitch', train=tr, setting='4b no spring + 20 ms delay', size=1, model='PINC (output-error constants)', seed=seed, cost=3)
+    # fewer data points (idea 5): 300, 75, 20, 8 one-step examples
+    for (dof, p), sets in SPARSE_SETS.items():
+        for tr in sets:
+            for n in SPARSE_PAIRS:
+                for m in ['PINC (output-error constants)', 'plain NN', 'PINC (learns its constants)']:
+                    for seed in SEEDS:
+                        add(kind='sparse', dof=dof, part=p, train=tr, setting=f'{n} pairs', size=n, model=m, seed=seed, cost=2)
+    # one PINC for the whole 2-DOF chain (M -> pitch -> cart), every training set incl. new + old
+    for tr in MAIN_SETS[2] + ['all mixed, new + old']:
+        add(kind='chain', dof=2, part='chain', train=tr, setting='chain', size=1, model='solver (output-error constants)', seed=-1, cost=2)
+        for seed in SEEDS:
+            for m in ['PINC (output-error constants)', 'plain NN']:
+                add(kind='chain', dof=2, part='chain', train=tr, setting='chain', size=1, model=m, seed=seed, cost=8)
     # new + old flights in every training set that has old flights: all models at the full equation (1-DOF level 4, cart)
     for dof, p in [(1, 'pitch'), (2, 'pitch'), (2, 'cart')]:
         lv = DEFAULT_LEVEL if p == 'pitch' else 'cart'
@@ -903,6 +1078,12 @@ def run_full(job):
         return job_accel_oe()
     if k == 'accel':
         return job_accel(seed)
+    if k == 'net_level':
+        return job_net_level(dof, part, tr, job['model'], seed, st)
+    if k == 'sparse':
+        return job_sparse(dof, part, tr, job['model'], seed, size)
+    if k == 'chain':
+        return job_chain(tr, job['model'], seed)
     if k == 'old_new_net':
         return job_old_new_net(dof, part, tr, job['model'], seed)
 

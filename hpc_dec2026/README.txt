@@ -8,9 +8,8 @@ Files
   make_clean.py      how data/clean was made from the converted logs (already run)
   data/clean/        the cut 250 Hz Dec 2026 flights: 1dof/ (A, B, C, H, V1-V4) and 2dof/ (D, E, F, G, V5-V7)
   data/clean_old/    the November flights (impulses, hover doublets, 2-DOF attitude doublets, position, velocity doublets)
-  results/           the 218 jobs already run in the cloud (5 seeds); they are skipped here
 
-What it runs (part full = 4630 jobs, about 420 core-hours, about 7 h if all 15 nodes run)
+What it runs (part full = 6442 jobs, about 520 core-hours, about 8-9 h if all 15 nodes run)
   Part 1  1-DOF pitch constants: output error, equation error, hand method (impulses), inverse PINN, PINC learns its constants
           x equation level (push only, + damping, + spring, + 20 ms delay, + 20 ms motor lag) x training input
           (A impulse, B steps, C chirp, H doublet, all mixed, hover mixed); data size 1, 1/2, 1/4, 1/8 at the full equation
@@ -21,6 +20,9 @@ What it runs (part full = 4630 jobs, about 420 core-hours, about 7 h if all 15 n
           the start states, 7 gyro timing + rate term raw vs shifted, 8 motor lag 30 / 40 ms, 9 hidden pitch (x only),
           11 controller identified from the logs and subtracted (indirect approach), 12 accelerometer, 13 old vs new vs
           old + new flights, residual analysis on V flights, output-error constants of every single flight
+  Earlier wins re-tested on the new flights: fewer data points (300 / 75 / 20 / 8 one-step examples: PINC (output-error
+          constants), PINC (learns its constants), plain NN), long rollout (VAF_long: 5 s pitch windows, whole cart pieces),
+          one PINC for the whole 2-DOF chain M -> pitch -> cart (2 s windows) vs plain NN and solver, no-spring hover equation
   New + old: every training type that has November flights (A, H, hover mixed, all mixed; D, E, G, all mixed) is also
           trained on new + old flights together, all models, tested on the new flights, V1-V7 and held-out old flights
 Run (one line, from /shared/b00113342/projects/pinn_drone after uploading the zip):

@@ -10,7 +10,7 @@
 #SBATCH --array=0-14
 #SBATCH --output=logs/dec2026_%A_%a.log
 # 15 tasks x 4 CPU cores; each runs 1/15 of the jobs, 4 at a time (the GPU is not used)
-# Part = full (default: the whole study, 4630 jobs, ~420 core-hours) or seeds20 (matrix only). Resubmitting skips finished jobs.
+# Part = full (default: the whole study, 6442 jobs, ~520 core-hours) or seeds20 (matrix only). Resubmitting skips finished jobs.
 PART=${1:-full}
 module load python/3.11
 cd "$SLURM_SUBMIT_DIR"
