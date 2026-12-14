@@ -472,7 +472,7 @@ def active_windows(tables, n=3, W=250):
     return out or [p.reset_index(drop=True) for p in tables[:n]]
 
 
-def train_inverse_pinn(w, part, keys, start, seed=0, every=1, steps=INV_STEPS, w_data=W_DATA, rate_shift=None, accel_data=False, smooth=False):
+def train_inverse_pinn(w, part, keys, start, seed=0, every=1, steps=INV_STEPS, w_data=W_DATA, rate_shift=None, accel_data=False, smooth=False, mask=False):
     # one window: network t -> z(t); physics loss = equation at every point, data loss on every k-th point;
     # rate_shift (steps) = also fit the measured rate, shifted by that many 50 Hz steps (item 7); accel_data = also fit the accelerometer (item 12)
     torch.manual_seed(seed)
@@ -489,6 +489,11 @@ def train_inverse_pinn(w, part, keys, start, seed=0, every=1, steps=INV_STEPS, w
     opt = torch.optim.Adam(list(net.parameters()) + list(hat.values()), lr=1e-3)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=1e-3 / 20)
     zz = T_(z_meas)
+    if mask:                                    # idea 1: no physics points within 2 steps of a command jump (the network cannot bend that fast)
+        du = np.abs(np.diff(w.u.values, prepend=w.u.values[0]))
+        jump = du > 5 * np.median(du) + 1e-9
+        near = np.convolve(jump.astype(float), np.ones(5), mode='same') > 0
+        phys_ok = torch.tensor(~near)
     if rate_shift is not None:
         rate = np.roll(w.v.values, -rate_shift)
         rr = T_(rate)
@@ -500,7 +505,8 @@ def train_inverse_pinn(w, part, keys, start, seed=0, every=1, steps=INV_STEPS, w
         z = net(t_phys)
         zd = derivative(z, t_phys)
         zdd = derivative(zd, t_phys)
-        physics = (((zdd - EQ[part][1](z, zd, uu, **now())) / SCALE)**2).mean()
+        res = ((zdd - EQ[part][1](z, zd, uu, **now())) / SCALE)**2
+        physics = res[phys_ok].mean() if mask else res.mean()
         data = (((z[keep] - zz[keep]) / SCALE)**2).mean()
         if rate_shift is not None:
             data = data + (((zd[keep] - rr[keep]) / (SCALE * 4))**2).mean()
@@ -963,13 +969,106 @@ def job_chain(train, model, seed):
     return [dict(model='chain ' + model, **r) for r in chain_scores(lambda w: play_chain(w, step), train)]
 
 
+
+# ---- earlier ideas re-run on the new flights (his list of 2026-12-15)
+CART_VARIANTS = {'linear': ('kbar', 'cbar'), 'linear + friction': ('kbar', 'cbar', 'Fc'),
+                 'linear + offset': ('kbar', 'cbar', 'thb'), 'linear + friction + offset': ('kbar', 'cbar', 'Fc', 'thb')}
+for _d in [0.0, 0.01, 0.02, 0.03, 0.04]:                              # delay x lag grid (5 x 5), full equation
+    for _m in [0.0, 0.005, 0.01, 0.02, 0.04]:
+        LEVELS[f'grid delay {int(1000 * _d)} ms, lag {int(1000 * _m)} ms'] = (('k', 'cd', 'mu', 'b'), _d, _m)
+GRID_LEVELS = [k for k in LEVELS if k.startswith('grid')]
+
+
+def job_option_inverse(dof, part, train, seed, option, value):
+    # inverse PINN with one option changed: mask (idea 1) or the data weight w_data
+    keys, tau, Tm = setting(part, DEFAULT_LEVEL if part == 'pitch' else 'cart')
+    tables = group_pieces(dof, part, train_groups(dof, train), tau, Tm)
+    kw = dict(mask=True) if option == 'mask' else dict(w_data=float(value))
+    inv = full_constants(inverse_pinn(tables, part, keys, START, seed, **kw), part)
+    return [dict(model=f'inverse PINN ({option} {value})', **inv, **r) for r in solver_scores(dof, part, inv, tau, Tm, test_groups(dof, train))]
+
+
+def job_wphys(dof, part, train, seed, w_phys):
+    tables = group_pieces(dof, part, train_groups(dof, train))
+    c = output_error(dof, part, train)
+    net = train_pinc(tables, EQ[part][1], c, seed=seed, w_phys=w_phys)
+    return [dict(model=f'PINC (output-error constants), w_phys {w_phys:g}', **r) for r in scores(dof, part, lambda w: run_windows_net(w, net), groups=test_groups(dof, train))]
+
+
+def job_cart_variant(variant, seed):
+    # cart equation ladder: output error (seed -1) or PINC on its constants
+    keys = CART_VARIANTS[variant]
+    c = full_constants(output_error(2, 'cart', 'all mixed', None, keys), 'cart')
+    if seed < 0:
+        return [dict(model=f'output error, cart {variant}', **c, **r) for r in solver_scores(2, 'cart', c, TAU, 0.0)]
+    net = train_pinc(group_pieces(2, 'cart', train_groups(2, 'all mixed')), accel_cart_torch, c, seed=seed)
+    return [dict(model=f'PINC (output-error constants), cart {variant}', **c, **r) for r in scores(2, 'cart', lambda w: run_windows_net(w, net))]
+
+
+def job_joint(seed):
+    # idea 6: one two-output inverse PINN t -> (theta, x) with both equations vs the separate pitch and cart inverse PINNs
+    # (the separate ones are the grid_inverse jobs); scored on the whole chain (solver, 2 s windows)
+    tabs = chain_tables(train_groups(2, 'all mixed'))
+    cand = [f.iloc[i0:i0 + 250].reset_index(drop=True) for f in tabs for i0 in range(0, len(f) - 249, 125)]
+    cand.sort(key=lambda w: -w.x.std())
+    Ps, Cs = [], []
+    for w in cand[:3]:
+        torch.manual_seed(seed)
+        t = w.t.values - w.t.values[0]
+        tt, uu, th_m, x_m = T_(t), T_(w.u.values), T_(w.th.values), T_(w.x.values - w.x.values[0])
+        net = TimeNet(t[-1], SCALE, outputs=2)
+        keys = list(KEYS['pitch']) + list(KEYS['cart'])
+        hat = {k: torch.nn.Parameter(torch.tensor(float(np.log(START[k]) if k in POSITIVE else START[k]))) for k in keys}
+        now = lambda: {k: (p.exp() if k in POSITIVE else p) for k, p in hat.items()}
+        opt = torch.optim.Adam(list(net.parameters()) + list(hat.values()), lr=1e-3)
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, INV_STEPS, eta_min=1e-3 / 20)
+        for i in range(INV_STEPS):
+            opt.zero_grad()
+            t_phys = tt.clone().requires_grad_(True)
+            out = net(t_phys)
+            th, x = out[:, 0:1], out[:, 1:2]
+            q, xd = derivative(th, t_phys), derivative(x, t_phys)
+            qd, xdd = derivative(q, t_phys), derivative(xd, t_phys)
+            c = now()
+            physics = (((qd - accel_pitch(th, q, uu, *[c[k] for k in KEYS['pitch']])) / SCALE)**2).mean() + \
+                      (((xdd - accel_cart_torch(x, xd, th, *[c[k] for k in KEYS['cart']])) / SCALE)**2).mean()
+            data = (((th - th_m) / SCALE)**2).mean() + (((x - x_m) / SCALE)**2).mean()
+            loss = physics + W_DATA * data
+            loss.backward()
+            opt.step()
+            sched.step()
+        c = {k: float(v.detach()) for k, v in now().items()}
+        Ps.append({k: c[k] for k in KEYS['pitch']})
+        Cs.append({k: c[k] for k in KEYS['cart']})
+    P = {k: float(np.mean([d[k] for d in Ps])) for k in KEYS['pitch']}
+    C = {k: float(np.mean([d[k] for d in Cs])) for k in KEYS['cart']}
+
+    def step(S, u, ub):
+        th, q = solver_step(S[:, 0], S[:, 1], u, accel_pitch, P)
+        x, v = solver_step(S[:, 2], S[:, 3], S[:, 0], accel_cart, C)
+        return np.column_stack([th, q, x, v])
+    return [dict(model='two-output inverse PINN (chain solver)', **P, **C, **r) for r in chain_scores(lambda w: play_chain(w, step), 'all mixed')]
+
+
+def job_separate_chain(seed):
+    # the separate pitch and cart inverse PINNs (all mixed), scored on the same chain as the two-output one
+    P = full_constants(inverse_pinn(group_pieces(2, 'pitch', train_groups(2, 'all mixed')), 'pitch', KEYS['pitch'], START, seed), 'pitch')
+    C = full_constants(inverse_pinn(group_pieces(2, 'cart', train_groups(2, 'all mixed')), 'cart', KEYS['cart'], START, seed), 'cart')
+
+    def step(S, u, ub):
+        th, q = solver_step(S[:, 0], S[:, 1], u, accel_pitch, P)
+        x, v = solver_step(S[:, 2], S[:, 3], S[:, 0], accel_cart, C)
+        return np.column_stack([th, q, x, v])
+    return [dict(model='separate inverse PINNs (chain solver)', **P, **C, **r) for r in chain_scores(lambda w: play_chain(w, step), 'all mixed')]
+
+
 def full_jobs():
     jobs = []
     add = lambda **j: jobs.append(j)
     # Part 1 (1-DOF): every equation level x every training input at size 1; data sizes at the default level
     cells = [(lv, tr, 1) for lv in list(LEVELS)[:6] for tr in MAIN_SETS[1]]
     cells += [(DEFAULT_LEVEL, tr, s) for tr in MAIN_SETS[1] for s in SIZES[1:]]
-    cells += [(lv, tr, 1) for lv in list(LEVELS)[6:] for tr in ('all mixed', 'hover mixed')]          # item 8
+    cells += [(lv, tr, 1) for lv in ['5b + 30 ms motor lag', '5c + 40 ms motor lag'] for tr in ('all mixed', 'hover mixed')]   # item 8
     for lv, tr, s in cells:
         add(kind='grid_classical', dof=1, part='pitch', train=tr, setting=lv, size=s, model='classical', seed=-1, cost=2)
         for seed in SEEDS:
@@ -1026,6 +1125,29 @@ def full_jobs():
         for seed in SEEDS:
             for m in ['PINC (output-error constants)', 'plain NN']:
                 add(kind='chain', dof=2, part='chain', train=tr, setting='chain', size=1, model=m, seed=seed, cost=8)
+    # earlier ideas re-run on the new flights
+    for dof, p, tr in [(1, 'pitch', 'all mixed'), (1, 'pitch', 'C chirp'), (1, 'pitch', 'hover mixed'), (2, 'cart', 'all mixed')]:
+        for seed in SEEDS:
+            add(kind='option_inverse', dof=dof, part=p, train=tr, setting='mask', size=1, model='inverse PINN', seed=seed, cost=9)
+    for dof, p, tr in [(1, 'pitch', 'all mixed'), (1, 'pitch', 'C chirp')]:
+        for wd in [30, 300, 30000]:                                   # 3000 = the default (grid jobs)
+            for seed in SEEDS:
+                add(kind='option_inverse', dof=dof, part=p, train=tr, setting=f'w_data {wd}', size=1, model='inverse PINN', seed=seed, cost=9)
+    for dof, p in [(1, 'pitch'), (2, 'cart')]:
+        for wp in [0.1, 10.0]:                                        # 1 = the default
+            for seed in SEEDS:
+                add(kind='wphys', dof=dof, part=p, train='all mixed', setting=f'w_phys {wp:g}', size=1, model='PINC (output-error constants)', seed=seed, cost=4)
+    for variant in CART_VARIANTS:
+        for seed in [-1] + SEEDS:
+            add(kind='cart_variant', dof=2, part='cart', train='all mixed', setting=variant, size=1, model='cart ladder', seed=seed, cost=1 if seed < 0 else 5)
+    for lv in GRID_LEVELS:
+        for tr in ['all mixed', 'hover mixed', 'A impulse']:
+            add(kind='grid_classical', dof=1, part='pitch', train=tr, setting=lv, size=1, model='classical', seed=-1, cost=2)
+        for seed in SEEDS:
+            add(kind='grid_inverse', dof=1, part='pitch', train='all mixed', setting=lv, size=1, model='inverse PINN', seed=seed, cost=6)
+    for seed in SEEDS:
+        add(kind='joint', dof=2, part='chain', train='all mixed', setting='two-output', size=1, model='inverse PINN', seed=seed, cost=25)
+        add(kind='separate_chain', dof=2, part='chain', train='all mixed', setting='separate', size=1, model='inverse PINN', seed=seed, cost=25)
     # new + old flights in every training set that has old flights: all models at the full equation (1-DOF level 4, cart)
     for dof, p in [(1, 'pitch'), (2, 'pitch'), (2, 'cart')]:
         lv = DEFAULT_LEVEL if p == 'pitch' else 'cart'
@@ -1045,7 +1167,20 @@ def full_jobs():
                     add(kind='old_new_net', dof=dof, part=p, train=tr, setting='old vs new', size=1, model=m, seed=seed, cost=3)
     for j in jobs:
         j['id'] = f"full|{j['dof']}|{j['part']}|{j['kind']}|{j['train']}|{j['setting']}|{j['size']}|{j['model']}|{j['seed']}"
+        j['prio'] = priority(j)
     return jobs
+
+
+def priority(j):
+    # 0 = the paper's main results (run first), 1 = Part 1 grid and items, 2 = re-checks of earlier ideas
+    k, st = j['kind'], str(j.get('setting', ''))
+    if k in ('joint', 'separate_chain', 'option_inverse', 'wphys', 'cart_variant') or st.startswith('grid'):
+        return 2
+    if k in ('grid_inverse', 'grid_learn', 'grid_classical') and (st in (DEFAULT_LEVEL, 'cart', '4b no spring + 20 ms delay')) and j.get('size', 1) == 1:
+        return 0
+    if k in ('sparse', 'chain', 'old_new_net', 'net_level'):
+        return 0
+    return 1
 
 
 def run_full(job):
@@ -1078,6 +1213,17 @@ def run_full(job):
         return job_accel_oe()
     if k == 'accel':
         return job_accel(seed)
+    if k == 'option_inverse':
+        opt_, val = ('mask', 'on') if st == 'mask' else ('w_data', st.split()[1])
+        return job_option_inverse(dof, part, tr, seed, opt_, val)
+    if k == 'wphys':
+        return job_wphys(dof, part, tr, seed, float(st.split()[1]))
+    if k == 'cart_variant':
+        return job_cart_variant(st, seed)
+    if k == 'joint':
+        return job_joint(seed)
+    if k == 'separate_chain':
+        return job_separate_chain(seed)
     if k == 'net_level':
         return job_net_level(dof, part, tr, job['model'], seed, st)
     if k == 'sparse':
@@ -1155,7 +1301,7 @@ if __name__ == '__main__':
                 done.add(json.loads(line)['id'])
             except Exception:
                 pass
-    jobs.sort(key=lambda j: -j['cost'])                # longest first, spread evenly over the tasks
+    jobs.sort(key=lambda j: (j.get('prio', 0), -j['cost']))   # main results first, longest first inside each priority
     mine = [j for j in jobs[task::ntasks] if j['id'] not in done]
     print('part', part, 'task', task, ':', len(mine), 'jobs to run', flush=True)
     with Pool(int(os.environ.get('NCORES', 4))) as p, open(f'{out_dir}/{part}_task_{task:03d}_{int(time.time())}.jsonl', 'w') as f:

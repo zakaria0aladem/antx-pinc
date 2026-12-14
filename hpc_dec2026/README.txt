@@ -9,7 +9,8 @@ Files
   data/clean/        the cut 250 Hz Dec 2026 flights: 1dof/ (A, B, C, H, V1-V4) and 2dof/ (D, E, F, G, V5-V7)
   data/clean_old/    the November flights (impulses, hover doublets, 2-DOF attitude doublets, position, velocity doublets)
 
-What it runs (part full = 6442 jobs, about 520 core-hours, about 8-9 h if all 15 nodes run)
+What it runs (part full = 7421 jobs, about 630 core-hours, about 10-11 h if all 15 nodes run;
+          main results first: ~5.5 h, Part 1 grid and items ~9 h, re-checks of earlier ideas last)
   Part 1  1-DOF pitch constants: output error, equation error, hand method (impulses), inverse PINN, PINC learns its constants
           x equation level (push only, + damping, + spring, + 20 ms delay, + 20 ms motor lag) x training input
           (A impulse, B steps, C chirp, H doublet, all mixed, hover mixed); data size 1, 1/2, 1/4, 1/8 at the full equation
@@ -23,6 +24,8 @@ What it runs (part full = 6442 jobs, about 520 core-hours, about 8-9 h if all 15
   Earlier wins re-tested on the new flights: fewer data points (300 / 75 / 20 / 8 one-step examples: PINC (output-error
           constants), PINC (learns its constants), plain NN), long rollout (VAF_long: 5 s pitch windows, whole cart pieces),
           one PINC for the whole 2-DOF chain M -> pitch -> cart (2 s windows) vs plain NN and solver, no-spring hover equation
+  Earlier ideas re-checked: masking jump points (inverse PINN), w_data 30 / 300 / 3000 / 30000, w_phys 0.1 / 1 / 10,
+          cart ladder (linear, + friction, + offset, both), delay x lag grid 5 x 5, two-output vs separate inverse PINN
   New + old: every training type that has November flights (A, H, hover mixed, all mixed; D, E, G, all mixed) is also
           trained on new + old flights together, all models, tested on the new flights, V1-V7 and held-out old flights
 Run (one line, from /shared/b00113342/projects/pinn_drone after uploading the zip):
