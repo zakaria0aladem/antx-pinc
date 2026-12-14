@@ -59,9 +59,15 @@ TRAIN_SETS = {dof: {g: [g] for g in G if not g.startswith('V')} for dof, G in GR
 for dof in TRAIN_SETS:
     TRAIN_SETS[dof]['all mixed'] = [g for g in GROUPS[dof] if not g.startswith('V')]   # never train on V*
 TRAIN_SETS[1]['hover mixed'] = ['B steps', 'C chirp', 'H doublet']                   # 1-DOF motors on only (impulses are motors off)
-OLD = {1: {'old impulse': [f'old_impulse_{i}' for i in range(1, 5)], 'old impulse test': ['old_impulse_5']},    # November flights (item 13)
+OLD = {1: {'old impulse': [f'old_impulse_{i}' for i in range(1, 5)], 'old impulse test': ['old_impulse_5'],    # November flights
+           'old doublet': [f'old_doublet_{i}' for i in range(1, 5)], 'old doublet test': ['old_doublet_5', 'old_doublet_6']},
        2: {'old cart': ['old_position_1', 'old_position_3', 'old_velocity_doublet_2', 'old_velocity_doublet_3'],
-           'old cart test': ['old_position_2', 'old_velocity_doublet_4']}}
+           'old cart test': ['old_position_2', 'old_velocity_doublet_4'],
+           'old attitude doublet': ['old_attitude_doublet_1', 'old_attitude_doublet_3', 'old_attitude_doublet_4'],
+           'old attitude doublet test': ['old_attitude_doublet_5'],
+           'old position steps': ['old_position_1', 'old_position_3'],
+           'old velocity doublet': ['old_velocity_doublet_2', 'old_velocity_doublet_3']}}
+OLD_TEST = {1: ['old impulse test', 'old doublet test'], 2: ['old attitude doublet test', 'old cart test']}
 WIN = {(1, 'pitch'): 50, (2, 'pitch'): 50, (2, 'cart'): 250}                         # score window in steps (pitch 1 s, cart 5 s)
 HORIZONS = [5, 25, 50, 100, 250]                                                     # 0.1, 0.5, 1, 2, 5 s
 CASES = [(1, 'pitch'), (2, 'pitch'), (2, 'cart')]
@@ -355,6 +361,17 @@ TRAIN_SETS[2]['old cart'] = ['old cart']
 TRAIN_SETS[2]['old + new (all mixed)'] = ['old cart', 'D attitude doublet', 'E position steps', 'F position chirp', 'G velocity doublet']
 OLD_SETS = {1: ['old impulse', 'A impulse', 'old + new impulse'], 2: ['old cart', 'all mixed', 'old + new (all mixed)']}
 MAIN_SETS = {dof: [t for t in TRAIN_SETS[dof] if not t.startswith('old')] for dof in TRAIN_SETS}
+# new + old flights in every training set that has old flights of the same type (his ask 2026-12-15)
+TRAIN_SETS[1]['A impulse, new + old'] = ['A impulse', 'old impulse']
+TRAIN_SETS[1]['H doublet, new + old'] = ['H doublet', 'old doublet']
+TRAIN_SETS[1]['hover mixed, new + old'] = ['B steps', 'C chirp', 'H doublet', 'old doublet']
+TRAIN_SETS[1]['all mixed, new + old'] = ['A impulse', 'B steps', 'C chirp', 'H doublet', 'old impulse', 'old doublet']
+TRAIN_SETS[2]['D attitude doublet, new + old'] = ['D attitude doublet', 'old attitude doublet']
+TRAIN_SETS[2]['E position steps, new + old'] = ['E position steps', 'old position steps']
+TRAIN_SETS[2]['G velocity doublet, new + old'] = ['G velocity doublet', 'old velocity doublet']
+TRAIN_SETS[2]['all mixed, new + old'] = ['D attitude doublet', 'E position steps', 'F position chirp', 'G velocity doublet',
+                                         'old attitude doublet', 'old position steps', 'old velocity doublet']
+NEW_OLD_SETS = {dof: [t for t in TRAIN_SETS[dof] if t.endswith('new + old')] for dof in TRAIN_SETS}
 
 
 def setting(part, level):
@@ -363,8 +380,9 @@ def setting(part, level):
 
 
 def test_groups(dof, train):
-    extra = {1: ['old impulse test'], 2: ['old cart test']}[dof] if train in sum(OLD_SETS.values(), []) else []
-    return list(GROUPS[dof]) + extra
+    # every new group and validation flight; held-out old flights too when the training set has old flights
+    has_old = train in sum(OLD_SETS.values(), []) or train.endswith('new + old')
+    return list(GROUPS[dof]) + (OLD_TEST[dof] if has_old else [])
 
 
 def solver_scores(dof, part, c, tau, Tm, groups=None):
@@ -833,6 +851,16 @@ def full_jobs():
     add(kind='accel_oe', dof=2, part='cart', train='all mixed', setting='x + accelerometer', size=1, model='output error', seed=-1, cost=4)
     for seed in SEEDS:
         add(kind='accel', dof=2, part='cart', train='all mixed', setting='x + accelerometer', size=1, model='inverse PINN', seed=seed, cost=14)
+    # new + old flights in every training set that has old flights: all models at the full equation (1-DOF level 4, cart)
+    for dof, p in [(1, 'pitch'), (2, 'pitch'), (2, 'cart')]:
+        lv = DEFAULT_LEVEL if p == 'pitch' else 'cart'
+        for tr in NEW_OLD_SETS[dof]:
+            add(kind='grid_classical', dof=dof, part=p, train=tr, setting=lv, size=1, model='classical', seed=-1, cost=3)
+            for seed in SEEDS:
+                add(kind='grid_inverse', dof=dof, part=p, train=tr, setting=lv, size=1, model='inverse PINN', seed=seed, cost=9 if dof == 1 else 14)
+                add(kind='grid_learn', dof=dof, part=p, train=tr, setting=lv, size=1, model='PINC learns', seed=seed, cost=4 if dof == 1 else 6)
+                for m in ['PINC (output-error constants)', 'plain NN']:
+                    add(kind='old_new_net', dof=dof, part=p, train=tr, setting='new + old', size=1, model=m, seed=seed, cost=3)
     # item 13: old vs new vs old + new data
     for dof, p in [(1, 'pitch'), (2, 'cart')]:
         for tr in OLD_SETS[dof]:

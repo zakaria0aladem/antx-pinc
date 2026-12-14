@@ -1,0 +1,220 @@
+part core task 0 : 218 jobs to run
+1|pitch|classical|A impulse|output error|-1 4.3 s
+1|pitch|classical|B steps|output error|-1 4.2 s
+1|pitch|classical|C chirp|output error|-1 4.1 s
+1|pitch|classical|H doublet|output error|-1 4.5 s
+1|pitch|classical|all mixed|output error|-1 9.4 s
+1|pitch|classical|hover mixed|output error|-1 3.8 s
+1|pitch|spread|A_impulse_M005|output error, one flight|-1 0.6 s
+1|pitch|spread|A_impulse_M015|output error, one flight|-1 0.4 s
+1|pitch|spread|B_steps|output error, one flight|-1 0.6 s
+1|pitch|spread|C_chirp_5deg|output error, one flight|-1 0.3 s
+1|pitch|spread|C_chirp_10deg|output error, one flight|-1 0.2 s
+1|pitch|spread|H_doublet_A003|output error, one flight|-1 0.6 s
+1|pitch|spread|H_doublet_A007|output error, one flight|-1 0.3 s
+1|pitch|spread|H_doublet_T02|output error, one flight|-1 0.3 s
+1|pitch|spread|H_doublet_T05|output error, one flight|-1 1.3 s
+1|pitch|spread|V1_impulse_M010_T03|output error, one flight|-1 0.3 s
+1|pitch|spread|V1_impulse_M012|output error, one flight|-1 0.4 s
+1|pitch|spread|V2_steps|output error, one flight|-1 0.5 s
+1|pitch|spread|V3_chirp_long|output error, one flight|-1 0.5 s
+1|pitch|spread|V4_step_chirp|output error, one flight|-1 0.5 s
+1|pitch|net|A impulse|PINC (output-error constants)|0 67.2 s
+1|pitch|net|A impulse|plain NN|0 25.8 s
+1|pitch|net|B steps|PINC (output-error constants)|0 76.4 s
+1|pitch|net|B steps|plain NN|0 36.4 s
+1|pitch|net|C chirp|PINC (output-error constants)|0 72.8 s
+1|pitch|net|C chirp|plain NN|0 32.1 s
+1|pitch|net|H doublet|PINC (output-error constants)|0 82.2 s
+1|pitch|net|H doublet|plain NN|0 41.5 s
+1|pitch|net|all mixed|PINC (output-error constants)|0 125.2 s
+1|pitch|net|all mixed|plain NN|0 88.4 s
+1|pitch|net|hover mixed|PINC (output-error constants)|0 118.9 s
+1|pitch|net|hover mixed|plain NN|0 82.2 s
+1|pitch|net|A impulse|PINC (output-error constants)|1 51.7 s
+1|pitch|net|A impulse|plain NN|1 17.6 s
+1|pitch|net|B steps|PINC (output-error constants)|1 63.1 s
+1|pitch|net|B steps|plain NN|1 24.8 s
+1|pitch|net|C chirp|PINC (output-error constants)|1 67.5 s
+1|pitch|net|C chirp|plain NN|1 27.8 s
+1|pitch|net|H doublet|PINC (output-error constants)|1 82.4 s
+1|pitch|net|H doublet|plain NN|1 44.3 s
+1|pitch|net|all mixed|PINC (output-error constants)|1 125.3 s
+1|pitch|net|all mixed|plain NN|1 103.0 s
+1|pitch|net|hover mixed|PINC (output-error constants)|1 119.0 s
+1|pitch|net|hover mixed|plain NN|1 72.3 s
+1|pitch|net|A impulse|PINC (output-error constants)|2 54.8 s
+1|pitch|net|A impulse|plain NN|2 19.0 s
+1|pitch|net|B steps|PINC (output-error constants)|2 59.2 s
+1|pitch|net|B steps|plain NN|2 25.7 s
+1|pitch|net|C chirp|PINC (output-error constants)|2 68.5 s
+1|pitch|net|C chirp|plain NN|2 29.2 s
+1|pitch|net|H doublet|PINC (output-error constants)|2 89.9 s
+1|pitch|net|H doublet|plain NN|2 46.7 s
+1|pitch|net|all mixed|PINC (output-error constants)|2 127.0 s
+1|pitch|net|all mixed|plain NN|2 73.9 s
+1|pitch|net|hover mixed|PINC (output-error constants)|2 118.2 s
+1|pitch|net|hover mixed|plain NN|2 89.6 s
+1|pitch|net|A impulse|PINC (output-error constants)|3 57.4 s
+1|pitch|net|A impulse|plain NN|3 17.5 s
+1|pitch|net|B steps|PINC (output-error constants)|3 59.7 s
+1|pitch|net|B steps|plain NN|3 24.1 s
+1|pitch|net|C chirp|PINC (output-error constants)|3 63.5 s
+1|pitch|net|C chirp|plain NN|3 26.9 s
+1|pitch|net|H doublet|PINC (output-error constants)|3 78.3 s
+1|pitch|net|H doublet|plain NN|3 38.1 s
+1|pitch|net|all mixed|PINC (output-error constants)|3 119.0 s
+1|pitch|net|all mixed|plain NN|3 89.5 s
+1|pitch|net|hover mixed|PINC (output-error constants)|3 114.9 s
+1|pitch|net|hover mixed|plain NN|3 74.7 s
+1|pitch|net|A impulse|PINC (output-error constants)|4 53.2 s
+1|pitch|net|A impulse|plain NN|4 16.7 s
+1|pitch|net|B steps|PINC (output-error constants)|4 60.1 s
+1|pitch|net|B steps|plain NN|4 24.5 s
+1|pitch|net|C chirp|PINC (output-error constants)|4 64.6 s
+1|pitch|net|C chirp|plain NN|4 30.4 s
+1|pitch|net|H doublet|PINC (output-error constants)|4 77.5 s
+1|pitch|net|H doublet|plain NN|4 40.8 s
+1|pitch|net|all mixed|PINC (output-error constants)|4 117.6 s
+1|pitch|net|all mixed|plain NN|4 74.7 s
+1|pitch|net|hover mixed|PINC (output-error constants)|4 108.7 s
+1|pitch|net|hover mixed|plain NN|4 82.5 s
+2|pitch|classical|D attitude doublet|output error|-1 3.7 s
+2|pitch|classical|E position steps|output error|-1 3.5 s
+2|pitch|classical|F position chirp|output error|-1 3.4 s
+2|pitch|classical|G velocity doublet|output error|-1 3.4 s
+2|pitch|classical|all mixed|output error|-1 4.9 s
+2|pitch|spread|D_attdoublet_5deg_T10|output error, one flight|-1 0.5 s
+2|pitch|spread|D_attdoublet_10deg_T06|output error, one flight|-1 0.3 s
+2|pitch|spread|D_attdoublet_10deg_T08|output error, one flight|-1 0.3 s
+2|pitch|spread|D_attdoublet_15deg_T06|output error, one flight|-1 0.3 s
+2|pitch|spread|D_attdoublet_20deg_T05|output error, one flight|-1 0.3 s
+2|pitch|spread|E_possteps_1|output error, one flight|-1 0.3 s
+2|pitch|spread|E_possteps_2|output error, one flight|-1 0.3 s
+2|pitch|spread|E_possteps_3|output error, one flight|-1 0.3 s
+2|pitch|spread|F_poschirp|output error, one flight|-1 0.3 s
+2|pitch|spread|G_veldoublet_015_T2|output error, one flight|-1 0.3 s
+2|pitch|spread|G_veldoublet_035_T15|output error, one flight|-1 0.2 s
+2|pitch|spread|V5_attdoublet_12p5deg_T07|output error, one flight|-1 0.5 s
+2|pitch|spread|V6_possteps|output error, one flight|-1 0.3 s
+2|pitch|spread|V7_poschirp_long|output error, one flight|-1 0.2 s
+2|pitch|net|D attitude doublet|PINC (output-error constants)|0 90.0 s
+2|pitch|net|D attitude doublet|plain NN|0 59.0 s
+2|pitch|net|E position steps|PINC (output-error constants)|0 81.1 s
+2|pitch|net|E position steps|plain NN|0 45.4 s
+2|pitch|net|F position chirp|PINC (output-error constants)|0 67.3 s
+2|pitch|net|F position chirp|plain NN|0 31.6 s
+2|pitch|net|G velocity doublet|PINC (output-error constants)|0 63.5 s
+2|pitch|net|G velocity doublet|plain NN|0 28.7 s
+2|pitch|net|all mixed|PINC (output-error constants)|0 187.3 s
+2|pitch|net|all mixed|plain NN|0 184.0 s
+2|pitch|net|D attitude doublet|PINC (output-error constants)|1 94.2 s
+2|pitch|net|D attitude doublet|plain NN|1 55.0 s
+2|pitch|net|E position steps|PINC (output-error constants)|1 84.6 s
+2|pitch|net|E position steps|plain NN|1 46.2 s
+2|pitch|net|F position chirp|PINC (output-error constants)|1 65.4 s
+2|pitch|net|F position chirp|plain NN|1 31.4 s
+2|pitch|net|G velocity doublet|PINC (output-error constants)|1 63.4 s
+2|pitch|net|G velocity doublet|plain NN|1 26.9 s
+2|pitch|net|all mixed|PINC (output-error constants)|1 204.2 s
+2|pitch|net|all mixed|plain NN|1 157.2 s
+2|pitch|net|D attitude doublet|PINC (output-error constants)|2 97.2 s
+2|pitch|net|D attitude doublet|plain NN|2 54.9 s
+2|pitch|net|E position steps|PINC (output-error constants)|2 88.6 s
+2|pitch|net|E position steps|plain NN|2 50.3 s
+2|pitch|net|F position chirp|PINC (output-error constants)|2 69.5 s
+2|pitch|net|F position chirp|plain NN|2 32.8 s
+2|pitch|net|G velocity doublet|PINC (output-error constants)|2 67.1 s
+2|pitch|net|G velocity doublet|plain NN|2 28.4 s
+2|pitch|net|all mixed|PINC (output-error constants)|2 213.5 s
+2|pitch|net|all mixed|plain NN|2 170.5 s
+2|pitch|net|D attitude doublet|PINC (output-error constants)|3 98.8 s
+2|pitch|net|D attitude doublet|plain NN|3 54.6 s
+2|pitch|net|E position steps|PINC (output-error constants)|3 97.0 s
+2|pitch|net|E position steps|plain NN|3 50.6 s
+2|pitch|net|F position chirp|PINC (output-error constants)|3 76.0 s
+2|pitch|net|F position chirp|plain NN|3 34.3 s
+2|pitch|net|G velocity doublet|PINC (output-error constants)|3 70.4 s
+2|pitch|net|G velocity doublet|plain NN|3 33.8 s
+2|pitch|net|all mixed|PINC (output-error constants)|3 212.3 s
+2|pitch|net|all mixed|plain NN|3 175.5 s
+2|pitch|net|D attitude doublet|PINC (output-error constants)|4 108.5 s
+2|pitch|net|D attitude doublet|plain NN|4 66.4 s
+2|pitch|net|E position steps|PINC (output-error constants)|4 94.8 s
+2|pitch|net|E position steps|plain NN|4 49.4 s
+2|pitch|net|F position chirp|PINC (output-error constants)|4 71.7 s
+2|pitch|net|F position chirp|plain NN|4 34.7 s
+2|pitch|net|G velocity doublet|PINC (output-error constants)|4 68.8 s
+2|pitch|net|G velocity doublet|plain NN|4 32.2 s
+2|pitch|net|all mixed|PINC (output-error constants)|4 212.0 s
+2|pitch|net|all mixed|plain NN|4 168.1 s
+2|cart|classical|D attitude doublet|output error|-1 14.0 s
+2|cart|classical|E position steps|output error|-1 12.0 s
+2|cart|classical|F position chirp|output error|-1 11.7 s
+2|cart|classical|G velocity doublet|output error|-1 12.2 s
+2|cart|classical|all mixed|output error|-1 26.5 s
+2|cart|spread|D_attdoublet_5deg_T10|output error, one flight|-1 3.0 s
+2|cart|spread|D_attdoublet_10deg_T06|output error, one flight|-1 4.3 s
+2|cart|spread|D_attdoublet_10deg_T08|output error, one flight|-1 3.7 s
+2|cart|spread|D_attdoublet_15deg_T06|output error, one flight|-1 1.8 s
+2|cart|spread|D_attdoublet_20deg_T05|output error, one flight|-1 3.1 s
+2|cart|spread|E_possteps_1|output error, one flight|-1 2.2 s
+2|cart|spread|E_possteps_2|output error, one flight|-1 2.9 s
+2|cart|spread|E_possteps_3|output error, one flight|-1 2.4 s
+2|cart|spread|F_poschirp|output error, one flight|-1 6.2 s
+2|cart|spread|G_veldoublet_015_T2|output error, one flight|-1 9.6 s
+2|cart|spread|G_veldoublet_035_T15|output error, one flight|-1 4.9 s
+2|cart|spread|V5_attdoublet_12p5deg_T07|output error, one flight|-1 5.5 s
+2|cart|spread|V6_possteps|output error, one flight|-1 13.1 s
+2|cart|spread|V7_poschirp_long|output error, one flight|-1 3.0 s
+2|cart|net|D attitude doublet|PINC (output-error constants)|0 107.3 s
+2|cart|net|D attitude doublet|plain NN|0 77.0 s
+2|cart|net|E position steps|PINC (output-error constants)|0 93.3 s
+2|cart|net|E position steps|plain NN|0 65.0 s
+2|cart|net|F position chirp|PINC (output-error constants)|0 67.6 s
+2|cart|net|F position chirp|plain NN|0 33.2 s
+2|cart|net|G velocity doublet|PINC (output-error constants)|0 72.4 s
+2|cart|net|G velocity doublet|plain NN|0 29.1 s
+2|cart|net|all mixed|PINC (output-error constants)|0 227.8 s
+2|cart|net|all mixed|plain NN|0 191.2 s
+2|cart|net|D attitude doublet|PINC (output-error constants)|1 97.5 s
+2|cart|net|D attitude doublet|plain NN|1 58.5 s
+2|cart|net|E position steps|PINC (output-error constants)|1 89.6 s
+2|cart|net|E position steps|plain NN|1 46.6 s
+2|cart|net|F position chirp|PINC (output-error constants)|1 80.7 s
+2|cart|net|F position chirp|plain NN|1 36.5 s
+2|cart|net|G velocity doublet|PINC (output-error constants)|1 83.5 s
+2|cart|net|G velocity doublet|plain NN|1 32.7 s
+2|cart|net|all mixed|PINC (output-error constants)|1 219.8 s
+2|cart|net|all mixed|plain NN|1 157.4 s
+2|cart|net|D attitude doublet|PINC (output-error constants)|2 98.0 s
+2|cart|net|D attitude doublet|plain NN|2 60.9 s
+2|cart|net|E position steps|PINC (output-error constants)|2 90.6 s
+2|cart|net|E position steps|plain NN|2 62.7 s
+2|cart|net|F position chirp|PINC (output-error constants)|2 73.9 s
+2|cart|net|F position chirp|plain NN|2 32.3 s
+2|cart|net|G velocity doublet|PINC (output-error constants)|2 66.5 s
+2|cart|net|G velocity doublet|plain NN|2 31.3 s
+2|cart|net|all mixed|PINC (output-error constants)|2 211.5 s
+2|cart|net|all mixed|plain NN|2 156.1 s
+2|cart|net|D attitude doublet|PINC (output-error constants)|3 100.8 s
+2|cart|net|D attitude doublet|plain NN|3 55.8 s
+2|cart|net|E position steps|PINC (output-error constants)|3 85.5 s
+2|cart|net|E position steps|plain NN|3 46.5 s
+2|cart|net|F position chirp|PINC (output-error constants)|3 67.9 s
+2|cart|net|F position chirp|plain NN|3 32.6 s
+2|cart|net|G velocity doublet|PINC (output-error constants)|3 64.1 s
+2|cart|net|G velocity doublet|plain NN|3 27.6 s
+2|cart|net|all mixed|PINC (output-error constants)|3 183.5 s
+2|cart|net|all mixed|plain NN|3 146.9 s
+2|cart|net|D attitude doublet|PINC (output-error constants)|4 93.2 s
+2|cart|net|D attitude doublet|plain NN|4 56.8 s
+2|cart|net|E position steps|PINC (output-error constants)|4 82.3 s
+2|cart|net|E position steps|plain NN|4 46.8 s
+2|cart|net|F position chirp|PINC (output-error constants)|4 66.2 s
+2|cart|net|F position chirp|plain NN|4 30.8 s
+2|cart|net|G velocity doublet|PINC (output-error constants)|4 62.7 s
+2|cart|net|G velocity doublet|plain NN|4 27.6 s
+2|cart|net|all mixed|PINC (output-error constants)|4 191.0 s
+2|cart|net|all mixed|plain NN|4 229.0 s
+task 0 done
