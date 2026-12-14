@@ -1,7 +1,7 @@
 # Cut the converted Dec 2026 flights to the parts we model -> data/clean/{1dof,2dof}/<name>.csv (250 Hz)
 # Rules: impulse = 0.1 s before the kick to 5 s after; hover flights = motors at flight thrust, 1 s after take-off
 # to 1 s before landing, stop where |pitch| > 28 deg (end stop / tip-over); SD-card gaps split a flight into pieces (seg).
-# Offsets: hover flights subtract the pitch and M of the first 1 s of hover (setpoint still 0); impulses subtract the rest pitch.
+# Offsets: 1-DOF hover = median tracking error and median M; 2-DOF = pitch and M of the first 1 s of hover; impulses = rest pitch.
 import sys, os, numpy as np, pandas as pd
 src, out = sys.argv[1], sys.argv[2]
 F = pd.read_csv(os.path.join(src, 'flights.csv'))
@@ -21,8 +21,11 @@ for _, r in F.iterrows():
         if len(big): t_off = min(t_off, d.t[big[0]] - 0.3)
         if r['name'] in CUT_END: t_off = min(t_off, CUT_END[r['name']])
         keep = (d.t >= t_on) & (d.t <= t_off)
-        first = (d.t >= t_on) & (d.t < t_on + 1.0)
-        th0, M0 = d.theta[first].mean(), d.M[first].mean()
+        if r.dof == 1:   # 1-DOF hover: level offset = median tracking error, trim = median M (some flights start at a held 10 deg step)
+            th0, M0 = (d.theta - d.theta_sp)[keep].median(), d.M[keep].median()
+        else:
+            first = (d.t >= t_on) & (d.t < t_on + 1.0)
+            th0, M0 = d.theta[first].mean(), d.M[first].mean()
     keep = keep & (d.gap == 0)
     f = d[keep].copy()
     f['seg'] = np.cumsum(np.r_[0, np.diff(f.index.values) > 1])     # new piece after every gap

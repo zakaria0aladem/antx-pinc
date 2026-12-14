@@ -53,6 +53,7 @@ GROUPS = {
 TRAIN_SETS = {dof: {g: [g] for g in G if not g.startswith('V')} for dof, G in GROUPS.items()}
 for dof in TRAIN_SETS:
     TRAIN_SETS[dof]['all mixed'] = [g for g in GROUPS[dof] if not g.startswith('V')]   # never train on V*
+TRAIN_SETS[1]['hover mixed'] = ['B steps', 'C chirp', 'H doublet']                   # 1-DOF motors on only (impulses are motors off)
 WIN = {(1, 'pitch'): 50, (2, 'pitch'): 50, (2, 'cart'): 250}                         # score window in steps (pitch 1 s, cart 5 s)
 HORIZONS = [5, 25, 50, 100, 250]                                                     # 0.1, 0.5, 1, 2, 5 s
 CASES = [(1, 'pitch'), (2, 'pitch'), (2, 'cart')]
@@ -97,8 +98,9 @@ def windows(tables, W):
 
 
 # ---------------------------------------------------------------- equations
-def accel_pitch(z, v, u, k=0.0, cd=0.0, mu=0.0, th0=0.0):
-    return -cd * v - k * (z - th0) + mu * u
+def accel_pitch(z, v, u, k=0.0, cd=0.0, mu=0.0, b=0.0):
+    # b = constant push (trim left in M, offsets); works also when the spring k is 0 (hover)
+    return -cd * v - k * z + mu * u + b
 
 
 def accel_cart(z, v, u, kbar=0.0, cbar=0.0, Fc=0.0, thb=0.0):
@@ -110,11 +112,11 @@ def accel_cart_torch(z, v, u, kbar=0.0, cbar=0.0, Fc=0.0, thb=0.0):
 
 
 EQ = {'pitch': (accel_pitch, accel_pitch), 'cart': (accel_cart, accel_cart_torch)}
-KEYS = {'pitch': ('k', 'cd', 'mu', 'th0'), 'cart': ('kbar', 'cbar', 'Fc', 'thb')}
-START = dict(k=16.0, cd=1.0, mu=150.0, th0=0.0, kbar=4.0, cbar=1.0, Fc=0.1, thb=0.0)
-LOW = dict(k=0.0, cd=0.0, mu=0.0, th0=-0.3, kbar=0.0, cbar=0.0, Fc=0.0, thb=-0.1)
-HIGH = dict(k=400.0, cd=60.0, mu=3000.0, th0=0.3, kbar=20.0, cbar=10.0, Fc=2.0, thb=0.1)
-ANTX = dict(k=3.437**2, cd=2 * 0.0836 * 3.437, mu=358.5, th0=0.0)     # M1: published ANT-X 1-DOF constants (Panza 2020)
+KEYS = {'pitch': ('k', 'cd', 'mu', 'b'), 'cart': ('kbar', 'cbar', 'Fc', 'thb')}
+START = dict(k=16.0, cd=1.0, mu=150.0, b=0.0, kbar=4.0, cbar=1.0, Fc=0.1, thb=0.0)
+LOW = dict(k=0.0, cd=0.0, mu=0.0, b=-50.0, kbar=0.0, cbar=0.0, Fc=0.0, thb=-0.1)
+HIGH = dict(k=400.0, cd=60.0, mu=3000.0, b=50.0, kbar=20.0, cbar=10.0, Fc=2.0, thb=0.1)
+ANTX = dict(k=3.437**2, cd=2 * 0.0836 * 3.437, mu=358.5, b=0.0)     # M1: published ANT-X 1-DOF constants (Panza 2020)
 
 
 def solver_step(z, v, u, accel, c):
