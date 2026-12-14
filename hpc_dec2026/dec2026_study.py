@@ -1062,6 +1062,26 @@ def job_separate_chain(seed):
     return [dict(model='separate inverse PINNs (chain solver)', **P, **C, **r) for r in chain_scores(lambda w: play_chain(w, step), 'all mixed')]
 
 
+def job_noise(dof, part, seed, frac):
+    # extra measurement noise on the training flights (frac x the signal's spread, new draw per seed); scored on the clean validation flights
+    level = DEFAULT_LEVEL if part == 'pitch' else 'cart'
+    keys, tau, Tm = setting(part, level)
+    clean = group_pieces(dof, part, train_groups(dof, 'all mixed'), tau, Tm)
+    rng = np.random.default_rng(1000 + seed)
+    sz, sv = np.concatenate([p.z.values for p in clean]).std(), np.concatenate([p.v.values for p in clean]).std()
+    tables = [p.assign(z=p.z.values + frac * sz * rng.standard_normal(len(p)), v=p.v.values + frac * sv * rng.standard_normal(len(p))) for p in clean]
+    groups = test_groups(dof, 'all mixed')
+    oe = full_constants(fit_oe(windows(tables, WIN[(dof, part)]), part, keys, START), part)
+    inv = full_constants(inverse_pinn(tables, part, keys, START, seed), part)
+    rows = [dict(model='output error', **oe, **r) for r in solver_scores(dof, part, oe, tau, Tm, groups)]
+    rows += [dict(model='inverse PINN (equation)', **inv, **r) for r in solver_scores(dof, part, inv, tau, Tm, groups)]
+    net = train_pinc(tables, EQ[part][1], oe, seed=seed)
+    rows += [dict(model='PINC (output-error constants)', **r) for r in scores(dof, part, lambda w: run_windows_net(w, net), tau, Tm, groups)]
+    net = train_pinc(tables, None, {}, seed=seed, w_phys=0.0)
+    rows += [dict(model='plain NN', **r) for r in scores(dof, part, lambda w: run_windows_net(w, net), tau, Tm, groups)]
+    return rows
+
+
 def full_jobs():
     jobs = []
     add = lambda **j: jobs.append(j)
@@ -1158,6 +1178,11 @@ def full_jobs():
                 add(kind='grid_learn', dof=dof, part=p, train=tr, setting=lv, size=1, model='PINC learns', seed=seed, cost=4 if dof == 1 else 6)
                 for m in ['PINC (output-error constants)', 'plain NN']:
                     add(kind='old_new_net', dof=dof, part=p, train=tr, setting='new + old', size=1, model=m, seed=seed, cost=3)
+    # extra measurement noise on the training data (0 % = the grid jobs): 5 % and 20 % of the signal spread
+    for dof, p in [(1, 'pitch'), (2, 'cart')]:
+        for frac in [0.05, 0.2]:
+            for seed in SEEDS:
+                add(kind='noise', dof=dof, part=p, train='all mixed', setting=f'noise {frac * 100:g} %', size=1, model='all four', seed=seed, cost=20)
     # item 13: old vs new vs old + new data
     for dof, p in [(1, 'pitch'), (2, 'cart')]:
         for tr in OLD_SETS[dof]:
@@ -1230,6 +1255,8 @@ def run_full(job):
         return job_sparse(dof, part, tr, job['model'], seed, size)
     if k == 'chain':
         return job_chain(tr, job['model'], seed)
+    if k == 'noise':
+        return job_noise(dof, part, seed, float(st.split()[1]) / 100)
     if k == 'old_new_net':
         return job_old_new_net(dof, part, tr, job['model'], seed)
 
