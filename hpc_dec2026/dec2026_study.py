@@ -1,6 +1,8 @@
 # Dec 2026 rig flights: train on ONE input type, test on every other type and on the validation flights V1-V7.
-# Run:  python dec2026_study.py <part> <task> <ntasks>      part = core (tonight's cut) or test (tiny check)
-#       part seeds20 = the same study with 20 seeds (its first 5 seeds are the core jobs, so core results are reused)
+# Run:  python dec2026_study.py <part> <task> <ntasks>
+#       part full    = the whole study, 20 seeds (Parts 1-4 below); its first jobs are the core jobs, so core results are reused
+#       part seeds20 = Part 3 matrix only (output error, plain NN, PINC on output-error constants), 20 seeds
+#       part core    = the same with 5 seeds (the cloud run of 2026-12-14);  part test = tiny check of every job kind
 #       python dec2026_study.py core -1 1   -> prints the job list size, no training
 # Every job writes its result lines to results/<part>_task_<N>_<time>.jsonl; jobs already there are skipped.
 #
@@ -25,8 +27,11 @@ DATA = 'data/clean/'
 DT = 0.02                                   # one model step = 0.02 s (50 Hz)
 DT250 = 0.004                               # one logged sample (250 Hz)
 TAU = 0.02                                  # motor delay on M (pitch models)
-QUICK = len(sys.argv) > 1 and sys.argv[1] == 'test'
-SEEDS = list(range(20 if len(sys.argv) > 1 and sys.argv[1] == 'seeds20' else 5))   # part core: 5 seeds; part seeds20: 20 seeds
+QUICK = len(sys.argv) > 1 and sys.argv[1] in ('test', 'testfull')
+SEEDS = list(range(20 if len(sys.argv) > 1 and sys.argv[1] in ('seeds20', 'full') else 5))   # part core: 5 seeds; seeds20 / full: 20 seeds
+INV_STEPS = 600 if QUICK else 30000         # inverse PINN steps (rig setting)
+W_DATA = 3000.0                             # inverse PINN data weight (rig setting)
+SCALE = 0.3                                 # signal scale used by the inverse PINN losses
 EPOCHS = 200 if QUICK else 10000            # PINC / plain NN epochs (report setting)
 
 vaf = lambda y, y_model: max(1 - np.var(y - y_model) / np.var(y), 0) * 100
@@ -54,6 +59,9 @@ TRAIN_SETS = {dof: {g: [g] for g in G if not g.startswith('V')} for dof, G in GR
 for dof in TRAIN_SETS:
     TRAIN_SETS[dof]['all mixed'] = [g for g in GROUPS[dof] if not g.startswith('V')]   # never train on V*
 TRAIN_SETS[1]['hover mixed'] = ['B steps', 'C chirp', 'H doublet']                   # 1-DOF motors on only (impulses are motors off)
+OLD = {1: {'old impulse': [f'old_impulse_{i}' for i in range(1, 5)], 'old impulse test': ['old_impulse_5']},    # November flights (item 13)
+       2: {'old cart': ['old_position_1', 'old_position_3', 'old_velocity_doublet_2', 'old_velocity_doublet_3'],
+           'old cart test': ['old_position_2', 'old_velocity_doublet_4']}}
 WIN = {(1, 'pitch'): 50, (2, 'pitch'): 50, (2, 'cart'): 250}                         # score window in steps (pitch 1 s, cart 5 s)
 HORIZONS = [5, 25, 50, 100, 250]                                                     # 0.1, 0.5, 1, 2, 5 s
 CASES = [(1, 'pitch'), (2, 'pitch'), (2, 'cart')]
@@ -64,26 +72,42 @@ def felt_250(t, u, tau):
     return np.interp(t - tau, t, u)
 
 
+def lag_250(u, Tm):
+    # first-order motor lag with time constant Tm (s) on a 250 Hz signal
+    if Tm <= 0:
+        return u
+    a = 1 - np.exp(-DT250 / Tm)
+    out = np.empty_like(u)
+    out[0] = u[0]
+    for k in range(1, len(u)):
+        out[k] = out[k - 1] + a * (u[k] - out[k - 1])
+    return out
+
+
 @lru_cache(maxsize=None)
-def pieces(dof, part, name):
-    # one flight -> list of 50 Hz tables (z, v, u), one per gap-free piece longer than 1 s
-    f = pd.read_csv(f'{DATA}{dof}dof/{name}.csv')
+def pieces(dof, part, name, tau=TAU, Tm=0.0):
+    # one flight -> list of 50 Hz tables (z, v, u, a), one per gap-free piece longer than 1 s
+    # pitch: z = theta, v = gyro q, u = M felt after the delay tau (and motor lag Tm); cart: z = x, v = cart speed, u = theta, a = accelerometer
+    path = f'data/clean_old/{dof}dof/{name}.csv' if name.startswith('old_') else f'{DATA}{dof}dof/{name}.csv'
+    f = pd.read_csv(path)
     out = []
     for _, g in f.groupby('seg'):
         if len(g) < 250:
             continue
         t = g.t.values
         if part == 'pitch':
-            z, v, u = g.theta.values, g.q.values, felt_250(t, g.M.values, TAU)
+            z, v, u, a = g.theta.values, g.q.values, lag_250(felt_250(t, g.M.values, tau), Tm), np.zeros(len(g))
         else:
-            z, v, u = g.x.values, g.v.values, g.theta.values
+            z, v, u, a = g.x.values, g.v.values, g.theta.values, g.ax.values
         n = len(g) // 5
-        out.append(pd.DataFrame(dict(t=t[:5 * n:5], z=z[:5 * n:5], v=v[:5 * n:5], u=u[:5 * n].reshape(n, 5).mean(axis=1))))
+        out.append(pd.DataFrame(dict(t=t[:5 * n:5], z=z[:5 * n:5], v=v[:5 * n:5], u=u[:5 * n].reshape(n, 5).mean(axis=1),
+                                     a=a[:5 * n].reshape(n, 5).mean(axis=1), th_sp=(g.theta_sp.values[:5 * n:5] if 'theta_sp' in g else np.zeros(n)))))
     return out
 
 
-def group_pieces(dof, part, groups):
-    return [p for g in groups for n in GROUPS[dof][g] for p in pieces(dof, part, n)]
+def group_pieces(dof, part, groups, tau=TAU, Tm=0.0):
+    names = [n for g in groups for n in (GROUPS[dof][g] if g in GROUPS[dof] else OLD[dof][g])]
+    return [p for n in names for p in pieces(dof, part, n, tau, Tm)]
 
 
 def windows(tables, W):
@@ -151,19 +175,29 @@ def run_windows_solver(wins, accel, c):
     return out
 
 
-@lru_cache(maxsize=None)
-def output_error(dof, part, train, flights=None):
-    # constants that make the free-run equation match the training windows (flights = one flight only, for the spread table)
-    tables = [p for n in flights for p in pieces(dof, part, n)] if flights else group_pieces(dof, part, TRAIN_SETS[dof][train])
-    wins = windows(tables, WIN[(dof, part)])
-    keys = KEYS[part]
-    meas = np.concatenate([w.z.values for w in wins])
+def fit_oe(wins, part, keys, start, every=1, fixed=None):
+    # output error: constants that make the free-run equation match the windows; every = use every k-th sample only (data size)
+    fixed = fixed or {}
+    meas = np.concatenate([w.z.values[::every] for w in wins])
 
     def errors(values):
-        return np.concatenate(run_windows_solver(wins, EQ[part][0], dict(zip(keys, values)))) - meas
+        c = {**fixed, **dict(zip(keys, values))}
+        return np.concatenate([p[::every] for p in run_windows_solver(wins, EQ[part][0], c)]) - meas
 
-    r = least_squares(errors, [START[k] for k in keys], bounds=([LOW[k] for k in keys], [HIGH[k] for k in keys]))
-    return dict(zip(keys, map(float, r.x)))
+    x0 = [min(max(start[k], LOW[k]), HIGH[k]) for k in keys]
+    r = least_squares(errors, x0, bounds=([LOW[k] for k in keys], [HIGH[k] for k in keys]))
+    return {**fixed, **dict(zip(keys, map(float, r.x)))}
+
+
+@lru_cache(maxsize=None)
+def output_error(dof, part, train, flights=None, keys=None, tau=TAU, Tm=0.0, every=1):
+    # constants that make the free-run equation match the training windows (flights = one flight only, for the spread table)
+    tables = [p for n in flights for p in pieces(dof, part, n, tau, Tm)] if flights else group_pieces(dof, part, train_groups(dof, train), tau, Tm)
+    return fit_oe(windows(tables, WIN[(dof, part)]), part, keys or KEYS[part], START, every)
+
+
+def train_groups(dof, train):
+    return TRAIN_SETS[dof].get(train) or [g.strip() for g in train.split('+')]
 
 
 # ---------------------------------------------------------------- networks
@@ -189,21 +223,26 @@ class StepNet(torch.nn.Module):
         return z + self.change[0] * out[:, 0:1], v + self.change[1] * out[:, 1:2]
 
 
-def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=1.0, n_phys=2000):
-    # w_phys = 0 -> plain NN (data only)
+def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=1.0, n_phys=2000, every=1, learn=None):
+    # w_phys = 0 -> plain NN (data only); every = keep every k-th pair (data size);
+    # learn = start values -> the constants are trained together with the network (PINC learns its constants); returns (net, constants)
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     rows = []
     for p in tables:
         z, v, u = p.z.values, p.v.values, p.u.values
         rows.append(np.column_stack([z[1:-1], v[1:-1], u[1:-1], u[:-2], z[2:], v[2:]]))
-    A = np.vstack(rows)
+    A = np.vstack(rows)[::every]
     z0, v0, u0, ub0, z1, v1 = [torch.tensor(A[:, i], dtype=torch.float32).view(-1, 1) for i in range(6)]
     d = (A[:, 4:6] - A[:, :2]).std(0) + 1e-9
     low, high = A[:, :4].min(0), A[:, :4].max(0)
     pad = 0.2 * (high - low)
     net = StepNet(mean=A[:, :4].mean(0), std=A[:, :4].std(0) + 1e-6, change=d)
-    opt = torch.optim.Adam(net.parameters(), lr=lr)
+    hat = {}
+    if learn:                                   # positive constants trained as log, the push b as it is
+        hat = {k: torch.nn.Parameter(torch.tensor(float(np.log(max(x, 1e-3)) if k in POSITIVE else x))) for k, x in learn.items()}
+    now = lambda: {k: (p.exp() if k in POSITIVE else p) for k, p in hat.items()} if learn else constants
+    opt = torch.optim.Adam(list(net.parameters()) + list(hat.values()), lr=lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs, eta_min=lr / 20)
     for i in range(epochs):
         opt.zero_grad()
@@ -217,11 +256,13 @@ def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=
             dt = torch.tensor(rng.uniform(0, DT, n_phys), dtype=torch.float32).view(-1, 1).requires_grad_(True)
             z, v = net(*made_up, dt)
             dz, dv = derivative(z, dt), derivative(v, dt)
-            physics = (((dz - v) * DT / d[0])**2).mean() + (((dv - accel(z, v, made_up[2], **constants)) * DT / d[1])**2).mean()
+            physics = (((dz - v) * DT / d[0])**2).mean() + (((dv - accel(z, v, made_up[2], **now())) * DT / d[1])**2).mean()
         loss = data + start + w_phys * physics
         loss.backward()
         opt.step()
         sched.step()
+    if learn:
+        return net, {k: float(x.detach()) for k, x in now().items()}
     return net
 
 
@@ -249,11 +290,11 @@ def run_windows_net(wins, net):
 
 
 # ---------------------------------------------------------------- scores
-def scores(dof, part, play):
+def scores(dof, part, play, tau=TAU, Tm=0.0, groups=None):
     # play(windows) -> list of free-run predictions; one row of scores per test group
     rows = []
-    for g in GROUPS[dof]:
-        tables = group_pieces(dof, part, [g])
+    for g in groups or GROUPS[dof]:
+        tables = group_pieces(dof, part, [g], tau, Tm)
         wins = windows(tables, WIN[(dof, part)])
         pred = play(wins)
         meas = np.concatenate([w.z.values for w in wins])
@@ -294,38 +335,600 @@ def job_net(dof, part, train, model, seed):
     return [dict(model=model, **r) for r in scores(dof, part, lambda w: run_windows_net(w, net))]
 
 
+# ================================================================ full study (part full): Parts 1, 2 and 4
+# Part 1 equation levels for the pitch (his page 9); delay and lag are fixed, in seconds
+LEVELS = {
+    '1 push only': (('mu', 'b'), 0.0, 0.0),
+    '2 + damping': (('cd', 'mu', 'b'), 0.0, 0.0),
+    '3 + spring': (('k', 'cd', 'mu', 'b'), 0.0, 0.0),
+    '4 + 20 ms delay': (('k', 'cd', 'mu', 'b'), TAU, 0.0),
+    '5 + 20 ms motor lag': (('k', 'cd', 'mu', 'b'), TAU, 0.02),
+    '5b + 30 ms motor lag': (('k', 'cd', 'mu', 'b'), TAU, 0.03),       # item 8 (mixed sets only)
+    '5c + 40 ms motor lag': (('k', 'cd', 'mu', 'b'), TAU, 0.04),
+}
+DEFAULT_LEVEL = '4 + 20 ms delay'
+SIZES = [1, 2, 4, 8]                        # data size 1, 1/2, 1/4, 1/8 (every k-th sample)
+POSITIVE = ['k', 'cd', 'mu', 'kbar', 'cbar', 'Fc']
+TRAIN_SETS[1]['old impulse'] = ['old impulse']                                       # item 13: November flights only
+TRAIN_SETS[1]['old + new impulse'] = ['old impulse', 'A impulse']
+TRAIN_SETS[2]['old cart'] = ['old cart']
+TRAIN_SETS[2]['old + new (all mixed)'] = ['old cart', 'D attitude doublet', 'E position steps', 'F position chirp', 'G velocity doublet']
+OLD_SETS = {1: ['old impulse', 'A impulse', 'old + new impulse'], 2: ['old cart', 'all mixed', 'old + new (all mixed)']}
+MAIN_SETS = {dof: [t for t in TRAIN_SETS[dof] if not t.startswith('old')] for dof in TRAIN_SETS}
+
+
+def setting(part, level):
+    # (constants, delay, lag) for a pitch level; the cart always uses its own 4 constants and no delay
+    return LEVELS[level] if part == 'pitch' else (KEYS['cart'], TAU, 0.0)
+
+
+def test_groups(dof, train):
+    extra = {1: ['old impulse test'], 2: ['old cart test']}[dof] if train in sum(OLD_SETS.values(), []) else []
+    return list(GROUPS[dof]) + extra
+
+
+def solver_scores(dof, part, c, tau, Tm, groups=None):
+    return scores(dof, part, lambda w: run_windows_solver(w, EQ[part][0], c), tau, Tm, groups)
+
+
+def equation_error(tables, part, keys, every=1):
+    # least squares on the equation itself: measured acceleration (slope of the measured rate) = equation
+    A, y = [], []
+    for p in tables:
+        z, v, u = p.z.values, p.v.values, p.u.values
+        acc = (v[2:] - v[:-2]) / (2 * DT)
+        z, v, u = z[1:-1], v[1:-1], u[1:-1]
+        cols = {'k': -z, 'cd': -v, 'mu': u, 'b': np.ones_like(z),
+                'kbar': -u, 'cbar': -v, 'Fc': -np.tanh(v / 0.01), 'thb': np.ones_like(z)}
+        A.append(np.column_stack([cols[k] for k in keys])[::every])
+        y.append(acc[::every])
+    x, *_ = np.linalg.lstsq(np.vstack(A), np.concatenate(y), rcond=None)
+    c = dict(zip(keys, map(float, x)))
+    if 'thb' in c:                          # the cart's constant column is kbar * thb
+        c['thb'] = c['thb'] / c['kbar'] if c['kbar'] != 0 else 0.0
+    return c
+
+
+def hand_method(tables):
+    # transient-response analysis of each free swing after a kick: period -> damped frequency, log decrement -> xi,
+    # mu from the kick (rate gained during the kick / sum of the kick); averaged over the swings
+    from scipy.signal import find_peaks
+    out = []
+    for p in tables:
+        u, z, v = p.u.values, p.z.values, p.v.values
+        on = np.nonzero(np.abs(u) > 0.5 * np.abs(u).max())[0]
+        if len(on) == 0:
+            continue
+        k0, k1 = on[0], on[-1] + 1
+        rest = z[-50:].mean()
+        swing = z[k1:] - rest
+        pk, _ = find_peaks(np.abs(swing), distance=5)
+        pk = [i for i in pk if abs(swing[i]) > 0.1 * np.abs(swing).max()]
+        if len(pk) < 3:
+            continue
+        T = 2 * np.mean(np.diff(pk)) * DT                       # peaks of |swing| are half a period apart
+        amp = np.abs(swing[pk])
+        delta = np.mean(np.log(amp[:-1] / amp[1:])) * 2             # decrement per full period
+        xi = delta / np.sqrt(4 * np.pi**2 + delta**2)
+        wn = 2 * np.pi / T / np.sqrt(1 - xi**2)
+        mu = (v[k1] - v[k0]) / (u[k0:k1].sum() * DT)
+        out.append(dict(k=wn**2, cd=2 * xi * wn, mu=mu, b=0.0))
+    return {k: float(np.mean([o[k] for o in out])) for k in out[0]} if out else None
+
+
+class TimeNet(torch.nn.Module):
+    # Network: time t -> signal(s) at t, 3 hidden layers of 32 (the report's inverse PINN)
+    def __init__(self, T, scale, outputs=1):
+        super().__init__()
+        self.T, self.scale = T, scale
+        self.layers = torch.nn.Sequential(
+            torch.nn.Linear(1, 32), torch.nn.Tanh(),          # hidden layer 1
+            torch.nn.Linear(32, 32), torch.nn.Tanh(),         # hidden layer 2
+            torch.nn.Linear(32, 32), torch.nn.Tanh(),         # hidden layer 3
+            torch.nn.Linear(32, outputs))                     # z (or theta and x)
+
+    def forward(self, t):
+        return self.scale * self.layers(2 * t / self.T - 1)
+
+
+def T_(a):
+    return torch.tensor(np.asarray(a, dtype=float), dtype=torch.float32).view(-1, 1)
+
+
+def active_windows(tables, n=3, W=250):
+    # the n 5-s windows (non-overlapping) where the signal moves most: the inverse PINN trains on these
+    cand = [p.iloc[i0:i0 + W].reset_index(drop=True) for p in tables for i0 in range(0, len(p) - W + 1, W // 2)]
+    cand.sort(key=lambda w: -w.z.std())
+    out = []
+    for w in cand:
+        if all(abs(w.t[0] - o.t[0]) >= W * DT or not np.isclose(w.t[0] % 1e6, o.t[0] % 1e6, atol=0) for o in out):
+            out.append(w)
+        if len(out) == n:
+            break
+    return out or [p.reset_index(drop=True) for p in tables[:n]]
+
+
+def train_inverse_pinn(w, part, keys, start, seed=0, every=1, steps=INV_STEPS, w_data=W_DATA, rate_shift=None, accel_data=False, smooth=False):
+    # one window: network t -> z(t); physics loss = equation at every point, data loss on every k-th point;
+    # rate_shift (steps) = also fit the measured rate, shifted by that many 50 Hz steps (item 7); accel_data = also fit the accelerometer (item 12)
+    torch.manual_seed(seed)
+    t = w.t.values - w.t.values[0]
+    z_meas = w.z.values - (w.z.values[0] if part == 'cart' else 0.0)
+    if smooth:
+        from scipy.signal import savgol_filter
+        z_meas = savgol_filter(z_meas, 11, 3)
+    tt, uu = T_(t), T_(w.u.values)
+    keep = torch.arange(0, len(t), every)
+    net = TimeNet(t[-1], SCALE)
+    hat = {k: torch.nn.Parameter(torch.tensor(float(np.log(max(start[k], 1e-3)) if k in POSITIVE else start[k]))) for k in keys}
+    now = lambda: {k: (p.exp() if k in POSITIVE else p) for k, p in hat.items()}
+    opt = torch.optim.Adam(list(net.parameters()) + list(hat.values()), lr=1e-3)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=1e-3 / 20)
+    zz = T_(z_meas)
+    if rate_shift is not None:
+        rate = np.roll(w.v.values, -rate_shift)
+        rr = T_(rate)
+    if accel_data:
+        aa = T_(w.a.values)
+    for i in range(steps):
+        opt.zero_grad()
+        t_phys = tt.clone().requires_grad_(True)
+        z = net(t_phys)
+        zd = derivative(z, t_phys)
+        zdd = derivative(zd, t_phys)
+        physics = (((zdd - EQ[part][1](z, zd, uu, **now())) / SCALE)**2).mean()
+        data = (((z[keep] - zz[keep]) / SCALE)**2).mean()
+        if rate_shift is not None:
+            data = data + (((zd[keep] - rr[keep]) / (SCALE * 4))**2).mean()
+        if accel_data:
+            data = data + (((zdd[keep] - aa[keep]) / (SCALE * 4))**2).mean()
+        loss = physics + w_data * data
+        loss.backward()
+        opt.step()
+        sched.step()
+    return {k: float(x.detach()) for k, x in now().items()}
+
+
+def inverse_pinn(tables, part, keys, start, seed, every=1, **kw):
+    # inverse PINN on the 3 busiest 5 s windows of the training flights, constants averaged
+    fits = [train_inverse_pinn(w, part, keys, start, seed, every, **kw) for w in active_windows(tables)]
+    return {k: float(np.mean([f[k] for f in fits])) for k in keys}
+
+
+def full_constants(c, part):
+    # fill the constants a level leaves out with 0 (k = 0: no spring, cd = 0: no damping)
+    return {k: c.get(k, 0.0) for k in KEYS[part]}
+
+
+def job_grid_classical(dof, part, train, level, every):
+    keys, tau, Tm = setting(part, level)
+    tables = group_pieces(dof, part, train_groups(dof, train), tau, Tm)
+    groups = test_groups(dof, train)
+    rows = []
+    oe = full_constants(output_error(dof, part, train, None, keys, tau, Tm, every), part)
+    ee = full_constants(equation_error(tables, part, keys, every), part)
+    rows += [dict(model='output error', **oe, **r) for r in solver_scores(dof, part, oe, tau, Tm, groups)]
+    rows += [dict(model='equation error', **ee, **r) for r in solver_scores(dof, part, ee, tau, Tm, groups)]
+    if dof == 1 and 'impulse' in train and every == 1:
+        hm = hand_method(tables)
+        if hm:
+            rows += [dict(model='transient-response analysis (hand)', **hm, **r) for r in solver_scores(dof, part, hm, tau, Tm, groups)]
+    if dof == 1 and train == 'all mixed' and level == DEFAULT_LEVEL and every == 1:
+        rows += [dict(model='M1 ANT-X constants', **ANTX, **r) for r in solver_scores(dof, part, ANTX, tau, Tm, groups)]
+    return rows
+
+
+def job_grid_inverse(dof, part, train, level, every, seed, start_scale=1.0):
+    # inverse PINN constants -> the equation (M4 when level = default) and, at size 1 default, PINC on them (M2)
+    keys, tau, Tm = setting(part, level)
+    tables = group_pieces(dof, part, train_groups(dof, train), tau, Tm)
+    groups = test_groups(dof, train)
+    start = {k: START[k] * start_scale if k != 'b' and k != 'thb' else START[k] for k in keys}
+    inv = full_constants(inverse_pinn(tables, part, keys, start, seed, every), part)
+    rows = [dict(model='inverse PINN (equation)', **inv, **r) for r in solver_scores(dof, part, inv, tau, Tm, groups)]
+    if level in (DEFAULT_LEVEL, 'cart') and every == 1 and start_scale == 1.0:
+        net = train_pinc(tables, EQ[part][1], inv, seed=seed)
+        rows += [dict(model='PINC (inverse-PINN constants)', **r) for r in scores(dof, part, lambda w: run_windows_net(w, net), tau, Tm, groups)]
+    return rows
+
+
+def job_grid_learn(dof, part, train, level, every, seed, start_scale=1.0):
+    # PINC learns its constants (M3): network and constants trained together, from the start guesses
+    keys, tau, Tm = setting(part, level)
+    tables = group_pieces(dof, part, train_groups(dof, train), tau, Tm)
+    start = {k: START[k] * start_scale if k not in ('b', 'thb') else START[k] for k in keys}
+    net, c = train_pinc(tables, EQ[part][1], None, seed=seed, every=every, learn=start)
+    return [dict(model='PINC (learns its constants)', **full_constants(c, part), **r)
+            for r in scores(dof, part, lambda w: run_windows_net(w, net), tau, Tm, test_groups(dof, train))]
+
+
+def job_old_new_net(dof, part, train, model, seed):
+    tables = group_pieces(dof, part, train_groups(dof, train))
+    if model == 'plain NN':
+        net = train_pinc(tables, None, {}, seed=seed, w_phys=0.0)
+    else:
+        net = train_pinc(tables, EQ[part][1], output_error(dof, part, train), seed=seed)
+    return [dict(model=model, **r) for r in scores(dof, part, lambda w: run_windows_net(w, net), groups=test_groups(dof, train))]
+
+
+def job_oe_multistart(dof, part, n=30):
+    # item 3: output error from 30 random start guesses (0.1x to 10x the usual start), all mixed
+    rng = np.random.default_rng(0)
+    wins = windows(group_pieces(dof, part, train_groups(dof, 'all mixed')), WIN[(dof, part)])
+    keys = KEYS[part]
+    meas = np.concatenate([w.z.values for w in wins])
+    rows = []
+    for i in range(n):
+        start = {k: (START[k] * 10**rng.uniform(-1, 1) if k in POSITIVE else rng.uniform(LOW[k], HIGH[k]) * 0.5) for k in keys}
+        c = fit_oe(wins, part, keys, start)
+        fit = vaf(meas, np.concatenate(run_windows_solver(wins, EQ[part][0], c)))
+        v_rows = solver_scores(dof, part, c, TAU, 0.0, [g for g in GROUPS[dof] if g.startswith('V')])
+        rows.append(dict(model='output error, random start', start_no=i, **{f'start_{k}': start[k] for k in keys}, **c,
+                         train_VAF=fit, VAF_V_mean=float(np.mean([r['VAF'] for r in v_rows]))))
+    return rows
+
+
+def job_oe_initial(dof, part):
+    # item 4: output error that also estimates the start state (z0, v0) of every training window
+    from scipy.sparse import lil_matrix
+    wins = windows(group_pieces(dof, part, train_groups(dof, 'all mixed')), WIN[(dof, part)])
+    keys, nk = KEYS[part], len(KEYS[part])
+    meas = np.concatenate([w.z.values for w in wins])
+    lens = [len(w) for w in wins]
+    offs = np.cumsum([0] + lens)
+
+    def errors(x):
+        c = dict(zip(keys, x[:nk]))
+        moved = []
+        for i, w in enumerate(wins):
+            z0, v0 = w.z.values.copy(), w.v.values.copy()
+            z0[0], v0[0] = x[nk + 2 * i], x[nk + 2 * i + 1]
+            moved.append(pd.DataFrame(dict(z=z0, v=v0, u=w.u.values)))
+        return np.concatenate(run_windows_solver(moved, EQ[part][0], c)) - meas
+
+    sp = lil_matrix((len(meas), nk + 2 * len(wins)), dtype=int)
+    sp[:, :nk] = 1
+    for i in range(len(wins)):
+        sp[offs[i]:offs[i + 1], nk + 2 * i:nk + 2 * i + 2] = 1
+    x0 = [START[k] for k in keys] + [a for w in wins for a in (w.z.values[0], w.v.values[0])]
+    lo = [LOW[k] for k in keys] + [-np.inf] * 2 * len(wins)
+    hi = [HIGH[k] for k in keys] + [np.inf] * 2 * len(wins)
+    r = least_squares(errors, x0, bounds=(lo, hi), jac_sparsity=sp)
+    c = dict(zip(keys, map(float, r.x[:nk])))
+    return [dict(model='output error, start state estimated', **c, **s) for s in solver_scores(dof, part, c, TAU, 0.0)]
+
+
+@lru_cache(maxsize=None)
+def gyro_lag_ms(dof, name):
+    # item 7: shift (ms) of the gyro rate q that best matches the slope of the measured angle, at 250 Hz
+    f = pd.read_csv(f'{DATA}{dof}dof/{name}.csv')
+    best = []
+    for _, g in f.groupby('seg'):
+        if len(g) < 500:
+            continue
+        th, q = g.theta.values, g.q.values
+        dth = np.gradient(th, DT250)
+        lags = range(-20, 21)                                       # -80 .. +80 ms
+        err = [np.mean((np.roll(q, L)[25:-25] - dth[25:-25])**2) for L in lags]
+        best.append((lags[int(np.argmin(err))] * 4, len(g)))
+    return float(np.average([b[0] for b in best], weights=[b[1] for b in best])) if best else 0.0
+
+
+def job_gyro_timing():
+    return [dict(model='gyro timing check', dof=dof, flight=n, gyro_lag_ms=gyro_lag_ms(dof, n))
+            for dof in GROUPS for g in GROUPS[dof] for n in GROUPS[dof][g]]
+
+
+def job_rate(dof, seed, shifted):
+    # item 7: inverse PINN (pitch, all mixed) that also fits the gyro rate, raw or shifted by the measured lag
+    keys, tau, Tm = setting('pitch', DEFAULT_LEVEL)
+    tables = group_pieces(dof, 'pitch', train_groups(dof, 'all mixed'), tau, Tm)
+    lag = np.median([gyro_lag_ms(dof, n) for g in train_groups(dof, 'all mixed') for n in GROUPS[dof][g]])
+    shift = int(round(-lag / 1000 / DT)) if shifted else 0
+    inv = inverse_pinn(tables, 'pitch', keys, START, seed, rate_shift=shift)
+    label = f'inverse PINN + gyro rate ({"shifted by " + str(round(lag)) + " ms" if shifted else "as logged"})'
+    return [dict(model=label, gyro_lag_ms=lag, **inv, **r) for r in solver_scores(dof, 'pitch', inv, tau, Tm)]
+
+
+def job_accel(seed):
+    # item 12: cart inverse PINN that also fits the accelerometer
+    tables = group_pieces(2, 'cart', train_groups(2, 'all mixed'))
+    inv = inverse_pinn(tables, 'cart', KEYS['cart'], START, seed, accel_data=True)
+    return [dict(model='inverse PINN + accelerometer', **inv, **r) for r in solver_scores(2, 'cart', inv, TAU, 0.0)]
+
+
+def job_accel_oe():
+    # item 12: cart output error fitted to x alone vs to x and the accelerometer together
+    wins = windows(group_pieces(2, 'cart', train_groups(2, 'all mixed')), WIN[(2, 'cart')])
+    keys = KEYS['cart']
+    zm = np.concatenate([w.z.values for w in wins])
+    am = np.concatenate([w.a.values for w in wins])
+    ok = np.isfinite(am)
+
+    def errors(x):
+        c = dict(zip(keys, x))
+        out_z, out_a = [], []
+        for w, zp in zip(wins, run_windows_solver(wins, accel_cart, c)):
+            vp = np.gradient(zp, DT)
+            out_z.append(zp)
+            out_a.append(accel_cart(zp, vp, w.u.values, **c))
+        return np.concatenate([np.concatenate(out_z) - zm, ((np.concatenate(out_a) - am) * 0.05)[ok]])
+
+    r = least_squares(errors, [START[k] for k in keys], bounds=([LOW[k] for k in keys], [HIGH[k] for k in keys]))
+    c = dict(zip(keys, map(float, r.x)))
+    return [dict(model='output error, x + accelerometer', **c, **s) for s in solver_scores(2, 'cart', c, TAU, 0.0)]
+
+
+def job_hidden(seed, variant):
+    # item 9: pitch hidden; two-output network t -> (theta, x) fitted to x only with the pitch and cart equations,
+    # kbar fixed at the output-error value (x alone only fixes mu * kbar). Score: how well the hidden pitch comes out.
+    oe_c = output_error(2, 'cart', 'all mixed')
+    pitch_t = group_pieces(2, 'pitch', train_groups(2, 'all mixed'))
+    cart_t = group_pieces(2, 'cart', train_groups(2, 'all mixed'))
+    W = 500 if variant == '10 s windows, 60k steps' else 250
+    steps = INV_STEPS * 2 if variant == '10 s windows, 60k steps' else INV_STEPS
+    rows = []
+    for wp, wc in [(p.iloc[i0:i0 + W].reset_index(drop=True), c.iloc[i0:i0 + W].reset_index(drop=True))
+                   for p, c in zip(pitch_t, cart_t) for i0 in range(0, len(p) - W + 1, W)][:0] or []:
+        pass
+    # the 3 windows where the cart moves most
+    pairs = [(p.iloc[i0:i0 + W].reset_index(drop=True), c.iloc[i0:i0 + W].reset_index(drop=True))
+             for p, c in zip(pitch_t, cart_t) for i0 in range(0, len(p) - W + 1, W // 2)]
+    pairs.sort(key=lambda pc: -pc[1].z.std())
+    fits = []
+    for wp, wc in pairs[:3]:
+        torch.manual_seed(seed)
+        t = wc.t.values - wc.t.values[0]
+        x_meas = wc.z.values - wc.z.values[0]
+        if variant == '5 s windows, smoothed x':
+            from scipy.signal import savgol_filter
+            x_meas = savgol_filter(x_meas, 11, 3)
+        tt, uu, xx = T_(t), T_(wp.u.values), T_(x_meas)
+        net = TimeNet(t[-1], SCALE, outputs=2)
+        keys = ['k', 'cd', 'mu', 'b', 'cbar', 'Fc', 'thb']
+        st = dict(START)
+        hat = {k: torch.nn.Parameter(torch.tensor(float(np.log(st[k]) if k in POSITIVE else st[k]))) for k in keys}
+        now = lambda: {k: (p.exp() if k in POSITIVE else p) for k, p in hat.items()}
+        opt = torch.optim.Adam(list(net.parameters()) + list(hat.values()), lr=1e-3)
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=1e-3 / 20)
+        for i in range(steps):
+            opt.zero_grad()
+            t_phys = tt.clone().requires_grad_(True)
+            out = net(t_phys)
+            th, x = out[:, 0:1], out[:, 1:2]
+            q, xd = derivative(th, t_phys), derivative(x, t_phys)
+            qd, xdd = derivative(q, t_phys), derivative(xd, t_phys)
+            c = now()
+            physics = (((qd - accel_pitch(th, q, uu, c['k'], c['cd'], c['mu'], c['b'])) / SCALE)**2).mean() + \
+                      (((xdd - accel_cart_torch(x, xd, th, oe_c['kbar'], c['cbar'], c['Fc'], c['thb'])) / SCALE)**2).mean()
+            data = (((x - xx) / SCALE)**2).mean()
+            loss = physics + W_DATA * data
+            loss.backward()
+            opt.step()
+            sched.step()
+        with torch.no_grad():
+            th_net = net(tt)[:, 0].numpy()
+        fits.append(dict(VAF_hidden_theta=vaf(wp.z.values, th_net), **{k: float(x.detach()) for k, x in now().items()}))
+    return [dict(model=f'hidden pitch, x only ({variant})', kbar_fixed=oe_c['kbar'],
+                 **{k: float(np.mean([f[k] for f in fits])) for k in fits[0]})]
+
+
+def job_indirect():
+    # item 11: the ANT-X controller is custom (FC_CUSTOM_CTRL = 1, its gains are not named in the parameters), so it is
+    # identified from the logs: M = Kp (theta_sp - theta) - Kd q + Ki * integral(theta_sp - theta) + M0 (least squares).
+    # Then the plant constants are fitted with the controller in the loop (input = pitch setpoint, output = pitch: indirect)
+    # and compared with the direct output-error constants (input M).
+    hover = train_groups(1, 'hover mixed')
+    tabs = group_pieces(1, 'pitch', hover, 0.0, 0.0)           # M without delay: what the controller sent
+    A, y = [], []
+    for p in tabs:
+        e = p.th_sp.values - p.z.values
+        A.append(np.column_stack([e, -p.v.values, np.cumsum(e) * DT, np.ones(len(e))]))
+        y.append(p.u.values)
+    A, y = np.vstack(A), np.concatenate(y)
+    g, *_ = np.linalg.lstsq(A, y, rcond=None)
+    ctrl_vaf = vaf(y, A @ g)
+    gains = dict(Kp=float(g[0]), Kd=float(g[1]), Ki=float(g[2]), M0=float(g[3]))
+
+    def closed_loop(wins, c):
+        out = []
+        for w in wins:
+            z, v, ie, m_prev = w.z.values[0], w.v.values[0], 0.0, w.u.values[0]
+            Z = [z]
+            for k in range(len(w) - 1):
+                e = w.th_sp.values[k] - z
+                ie += e * DT
+                m = gains['Kp'] * e - gains['Kd'] * v + gains['Ki'] * ie + gains['M0']
+                z, v = solver_step(z, v, m_prev, accel_pitch, c)        # one step (20 ms) delay on M
+                m_prev = m
+                Z.append(z)
+            out.append(np.array(Z))
+        return out
+
+    wins = windows(tabs, 250)
+    meas = np.concatenate([w.z.values for w in wins])
+    keys = KEYS['pitch']
+
+    def errors(x):
+        return np.concatenate(closed_loop(wins, dict(zip(keys, x)))) - meas
+
+    r = least_squares(errors, [START[k] for k in keys], bounds=([LOW[k] for k in keys], [HIGH[k] for k in keys]))
+    indirect = dict(zip(keys, map(float, r.x)))
+    direct = output_error(1, 'pitch', 'hover mixed')
+    rows = []
+    for label, c in [('indirect (controller in the loop)', indirect), ('direct output error (input M)', direct)]:
+        for g_ in ['B steps', 'C chirp', 'H doublet', 'V2 steps', 'V3 long chirp', 'V4 step + chirp']:
+            w = windows(group_pieces(1, 'pitch', [g_], 0.0, 0.0), 250)
+            rows.append(dict(model=label, test=g_, VAF_closed_loop=vaf(np.concatenate([x.z.values for x in w]), np.concatenate(closed_loop(w, c))),
+                             **c, **gains, controller_fit_VAF=ctrl_vaf))
+    return rows
+
+
+def job_residuals(dof, part):
+    # residual analysis on the V flights (output error, all mixed): one-step-ahead residuals, their autocorrelation
+    # (lags 1-20) and cross-correlation with the input; share inside the 95 % band = how close to white noise
+    c = output_error(dof, part, 'all mixed')
+    rows = []
+    for g in [g for g in GROUPS[dof] if g.startswith('V')]:
+        e, u = [], []
+        for p in group_pieces(dof, part, [g]):
+            z1, _ = solver_step(p.z.values[:-1], p.v.values[:-1], p.u.values[:-1], EQ[part][0], c)
+            e.append(p.z.values[1:] - z1)
+            u.append(p.u.values[:-1])
+        e, u = np.concatenate(e), np.concatenate(u)
+        e, u = e - e.mean(), u - u.mean()
+        band = 1.96 / np.sqrt(len(e))
+        ac = [np.sum(e[L:] * e[:-L]) / np.sum(e * e) for L in range(1, 21)]
+        xc = [np.sum(e[L:] * u[:len(u) - L]) / np.sqrt(np.sum(e * e) * np.sum(u * u)) for L in range(0, 21)]
+        rows.append(dict(model='output error residuals', test=g, residual_rms=float(np.sqrt(np.mean(e**2))),
+                         autocorr_inside_band_pct=100 * float(np.mean(np.abs(ac) < band)),
+                         crosscorr_inside_band_pct=100 * float(np.mean(np.abs(xc) < band)),
+                         autocorr_lag1=float(ac[0]), band=float(band)))
+    return rows
+
+
+def full_jobs():
+    jobs = []
+    add = lambda **j: jobs.append(j)
+    # Part 1 (1-DOF): every equation level x every training input at size 1; data sizes at the default level
+    cells = [(lv, tr, 1) for lv in list(LEVELS)[:5] for tr in MAIN_SETS[1]]
+    cells += [(DEFAULT_LEVEL, tr, s) for tr in MAIN_SETS[1] for s in SIZES[1:]]
+    cells += [(lv, tr, 1) for lv in list(LEVELS)[5:] for tr in ('all mixed', 'hover mixed')]          # item 8
+    for lv, tr, s in cells:
+        add(kind='grid_classical', dof=1, part='pitch', train=tr, setting=lv, size=s, model='classical', seed=-1, cost=2)
+        for seed in SEEDS:
+            add(kind='grid_inverse', dof=1, part='pitch', train=tr, setting=lv, size=s, model='inverse PINN', seed=seed, cost=9 if (lv == DEFAULT_LEVEL and s == 1) else 6)
+            if lv in list(LEVELS)[:5]:
+                add(kind='grid_learn', dof=1, part='pitch', train=tr, setting=lv, size=s, model='PINC learns', seed=seed, cost=4)
+    # Part 2/3 on 2-DOF: inverse PINN (+ PINC on its constants) and PINC learns, every training input
+    for p in ['pitch', 'cart']:
+        lv = DEFAULT_LEVEL if p == 'pitch' else 'cart'
+        for tr in MAIN_SETS[2]:
+            add(kind='grid_classical', dof=2, part=p, train=tr, setting=lv, size=1, model='classical', seed=-1, cost=2)
+            for seed in SEEDS:
+                add(kind='grid_inverse', dof=2, part=p, train=tr, setting=lv, size=1, model='inverse PINN', seed=seed, cost=12 if p == 'pitch' else 16)
+                add(kind='grid_learn', dof=2, part=p, train=tr, setting=lv, size=1, model='PINC learns', seed=seed, cost=6)
+    # items 2-3: bad start guesses (0.1x and 10x) for inverse PINN and PINC learns; output error from 30 random starts
+    for scale in [0.1, 10.0]:
+        for seed in SEEDS:
+            add(kind='bad_inverse', dof=1, part='pitch', train='all mixed', setting=f'start x{scale:g}', size=1, model='inverse PINN', seed=seed, cost=12)
+            add(kind='bad_learn', dof=1, part='pitch', train='all mixed', setting=f'start x{scale:g}', size=1, model='PINC learns', seed=seed, cost=4)
+    for dof, p in CASES:
+        add(kind='oe_multistart', dof=dof, part=p, train='all mixed', setting='30 random starts', size=1, model='output error', seed=-1, cost=16 if p == 'cart' else 2)
+        add(kind='oe_initial', dof=dof, part=p, train='all mixed', setting='start state estimated', size=1, model='output error', seed=-1, cost=6)
+        add(kind='residuals', dof=dof, part=p, train='all mixed', setting='residuals', size=1, model='output error', seed=-1, cost=1)
+    # item 7: gyro timing, then the rate term raw vs shifted
+    add(kind='gyro_timing', dof=0, part='pitch', train='-', setting='-', size=1, model='check', seed=-1, cost=1)
+    for dof in [1, 2]:
+        for shifted in [False, True]:
+            for seed in SEEDS:
+                add(kind='rate', dof=dof, part='pitch', train='all mixed', setting='shifted' if shifted else 'as logged', size=1, model='inverse PINN + rate', seed=seed, cost=7)
+    # item 9: hidden pitch (x only), three variants
+    for variant in ['5 s windows', '5 s windows, smoothed x', '10 s windows, 60k steps']:
+        for seed in SEEDS:
+            add(kind='hidden', dof=2, part='chain', train='all mixed', setting=variant, size=1, model='hidden pitch', seed=seed, cost=32 if variant.startswith('10') else 6)
+    # item 11: controller identified and subtracted (indirect approach)
+    add(kind='indirect', dof=1, part='pitch', train='hover mixed', setting='indirect', size=1, model='indirect', seed=-1, cost=10)
+    # item 12: accelerometer (cart)
+    add(kind='accel_oe', dof=2, part='cart', train='all mixed', setting='x + accelerometer', size=1, model='output error', seed=-1, cost=4)
+    for seed in SEEDS:
+        add(kind='accel', dof=2, part='cart', train='all mixed', setting='x + accelerometer', size=1, model='inverse PINN', seed=seed, cost=14)
+    # item 13: old vs new vs old + new data
+    for dof, p in [(1, 'pitch'), (2, 'cart')]:
+        for tr in OLD_SETS[dof]:
+            add(kind='grid_classical', dof=dof, part=p, train=tr, setting=DEFAULT_LEVEL if p == 'pitch' else 'cart', size=1, model='classical', seed=-1, cost=2)
+            for seed in SEEDS:
+                for m in ['PINC (output-error constants)', 'plain NN']:
+                    add(kind='old_new_net', dof=dof, part=p, train=tr, setting='old vs new', size=1, model=m, seed=seed, cost=3)
+    for j in jobs:
+        j['id'] = f"full|{j['dof']}|{j['part']}|{j['kind']}|{j['train']}|{j['setting']}|{j['size']}|{j['model']}|{j['seed']}"
+    return jobs
+
+
+def run_full(job):
+    k, dof, part, tr, st, size, seed = job['kind'], job['dof'], job['part'], job['train'], job['setting'], job['size'], job['seed']
+    if k == 'grid_classical':
+        return job_grid_classical(dof, part, tr, st, size)
+    if k == 'grid_inverse':
+        return job_grid_inverse(dof, part, tr, st, size, seed)
+    if k == 'grid_learn':
+        return job_grid_learn(dof, part, tr, st, size, seed)
+    if k == 'bad_inverse':
+        return job_grid_inverse(dof, part, tr, DEFAULT_LEVEL, 1, seed, float(st.split('x')[1]))
+    if k == 'bad_learn':
+        return job_grid_learn(dof, part, tr, DEFAULT_LEVEL, 1, seed, float(st.split('x')[1]))
+    if k == 'oe_multistart':
+        return job_oe_multistart(dof, part)
+    if k == 'oe_initial':
+        return job_oe_initial(dof, part)
+    if k == 'residuals':
+        return job_residuals(dof, part)
+    if k == 'gyro_timing':
+        return job_gyro_timing()
+    if k == 'rate':
+        return job_rate(dof, seed, st == 'shifted')
+    if k == 'hidden':
+        return job_hidden(seed, st)
+    if k == 'indirect':
+        return job_indirect()
+    if k == 'accel_oe':
+        return job_accel_oe()
+    if k == 'accel':
+        return job_accel(seed)
+    if k == 'old_new_net':
+        return job_old_new_net(dof, part, tr, job['model'], seed)
+
+
 def all_jobs(part):
     jobs = []
     for dof, p in CASES:
-        for train in TRAIN_SETS[dof]:
+        for train in MAIN_SETS[dof]:
             jobs.append(dict(kind='classical', dof=dof, part=p, train=train, model='output error', seed=-1, cost=2))
         for g, names in GROUPS[dof].items():
             for n in names:
                 jobs.append(dict(kind='spread', dof=dof, part=p, train=n, model='output error, one flight', seed=-1, cost=1))
-        for train in TRAIN_SETS[dof]:
+        for train in MAIN_SETS[dof]:
             for seed in SEEDS:
                 for model in ['PINC (output-error constants)', 'plain NN']:
-                    jobs.append(dict(kind='net', dof=dof, part=p, train=train, model=model, seed=seed, cost=10))
+                    jobs.append(dict(kind='net', dof=dof, part=p, train=train, model=model, seed=seed, cost=3))
     for j in jobs:
         j['id'] = f"{j['dof']}|{j['part']}|{j['kind']}|{j['train']}|{j['model']}|{j['seed']}"
-    if part == 'test':
-        jobs = [j for j in jobs if j['seed'] in (-1, 0) and j['train'] in ('all mixed', 'A impulse', 'D attitude doublet', 'B_steps')]
-    # 1-DOF first (the headline), then 2-DOF pitch, then cart
     order = {(1, 'pitch'): 0, (2, 'pitch'): 1, (2, 'cart'): 2}
     jobs.sort(key=lambda j: (order[(j['dof'], j['part'])], j['kind'] != 'classical', j['seed']))
+    if part in ('full', 'test', 'testfull'):
+        jobs += full_jobs()
+    if part in ('test', 'testfull'):                 # one job of every kind, seed 0 or none
+        seen, keep = set(), []
+        for j in jobs:
+            key = (j['kind'], j.get('setting', '')[:2] if j['kind'] in ('hidden', 'rate') else '', j['dof'], j['part'])
+            if key not in seen and j['seed'] in (-1, 0):
+                seen.add(key)
+                keep.append(j)
+        jobs = keep
     return jobs
 
 
 def run(job):
+    try:
+        return run_job(job)
+    except Exception as e:                       # one failed job must not stop the others; it is not marked done
+        import traceback
+        return [dict(id='ERROR|' + job['id'], error=repr(e), trace=traceback.format_exc()[-800:])]
+
+
+def run_job(job):
     started = time.perf_counter()
-    if job['kind'] == 'classical':
+    if job['id'].startswith('full|'):
+        rows = run_full(job)
+    elif job['kind'] == 'classical':
         rows = job_classical(job['dof'], job['part'], job['train'])
     elif job['kind'] == 'spread':
         rows = job_spread(job['dof'], job['part'], job['train'])
     else:
         rows = job_net(job['dof'], job['part'], job['train'], job['model'], job['seed'])
     secs = time.perf_counter() - started
-    base = dict(id=job['id'], dof=job['dof'], part=job['part'], train=job['train'], seed=job['seed'], secs=round(secs, 1))
+    base = dict(id=job['id'], dof=job['dof'], part=job['part'], train=job['train'], seed=job['seed'], secs=round(secs, 1),
+                kind=job['kind'], setting=job.get('setting', ''), size=job.get('size', 1))
     return [{**base, **{a: (round(b, 6) if isinstance(b, float) else b) for a, b in r.items()}} for r in rows]
 
 
@@ -333,7 +936,7 @@ if __name__ == '__main__':
     part, task, ntasks = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
     jobs = all_jobs(part)
     if task < 0:
-        print(len(jobs), 'jobs in part', part); sys.exit()
+        print(len(jobs), 'jobs in part', part, '| about', sum(j['cost'] for j in jobs) // 60, 'core-hours (cost = minutes per job on 1 core)'); sys.exit()
     out_dir = 'results_test' if QUICK else 'results'
     os.makedirs(out_dir, exist_ok=True)
     done = set()
@@ -343,6 +946,7 @@ if __name__ == '__main__':
                 done.add(json.loads(line)['id'])
             except Exception:
                 pass
+    jobs.sort(key=lambda j: -j['cost'])                # longest first, spread evenly over the tasks
     mine = [j for j in jobs[task::ntasks] if j['id'] not in done]
     print('part', part, 'task', task, ':', len(mine), 'jobs to run', flush=True)
     with Pool(int(os.environ.get('NCORES', 4))) as p, open(f'{out_dir}/{part}_task_{task:03d}_{int(time.time())}.jsonl', 'w') as f:
@@ -350,5 +954,5 @@ if __name__ == '__main__':
             for r in rows:
                 f.write(json.dumps(r) + '\n')
             f.flush()
-            print(rows[0]['id'], rows[0]['secs'], 's', flush=True)
+            print(rows[0]['id'], rows[0].get('secs', rows[0].get('error')), flush=True)
     print('task', task, 'done', flush=True)
