@@ -17,7 +17,7 @@ for ax, (train, test, (t_a, t_b)) in zip(axes, PANELS):
     wins = [w for w in S.windows(S.group_pieces(1, 'pitch', [test]), 50) if t_a <= w.t.values[0] - S.group_pieces(1, 'pitch', [test])[0].t.values[0] < t_b]
     t0 = S.group_pieces(1, 'pitch', [test])[0].t.values[0]
     for name, play, col in [('output error', lambda w: S.run_windows_solver(w, S.accel_pitch, c), 'tab:gray'),
-                            ('plain NN', lambda w: S.run_windows_net(w, nn), 'tab:red'),
+                            ('feedforward NN', lambda w: S.run_windows_net(w, nn), 'tab:red'),
                             ('PINC (output-error constants)', lambda w: S.run_windows_net(w, pinc), 'tab:blue')]:
         for i, (w, p) in enumerate(zip(wins, play(wins))):
             ax.plot(w.t - t0, np.degrees(p), color=col, lw=1.2, label=name if i == 0 else None)
