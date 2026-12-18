@@ -1,0 +1,13 @@
+split,model,VAF_pitch,VAF_x,RMSE_pitch_deg
+train (attitude doublets),x from MEASURED pitch (our cart constants),,99.1457537023434,
+train (attitude doublets),"x from MEASURED pitch (ANT-X kbar, cbar)",,34.179052700312965,
+train (attitude doublets),A ANT-X style block (setpoint -> pitch),72.94196600823344,83.75256900213029,1.699893189550259
+train (attitude doublets),"B indirect: our equation + controller, fitted in the loop",58.80395348821199,24.19057082536459,2.0101682825370744
+train (attitude doublets),C direct constants put in the loop with the controller,44.5594602115579,71.64578929292212,2.3328307364729906
+train (attitude doublets),"D direct, no loop (logged M in), main-study test",12.984259493105654,78.00593784958066,2.921502870727301
+validation (attitude doublet 12.5 deg),x from MEASURED pitch (our cart constants),,73.54056141750726,
+validation (attitude doublet 12.5 deg),"x from MEASURED pitch (ANT-X kbar, cbar)",,16.33243881739046,
+validation (attitude doublet 12.5 deg),A ANT-X style block (setpoint -> pitch),89.29102857996466,65.58401580778174,1.2329914887284386
+validation (attitude doublet 12.5 deg),"B indirect: our equation + controller, fitted in the loop",79.36999740441755,59.49160732867374,1.6597849140095955
+validation (attitude doublet 12.5 deg),C direct constants put in the loop with the controller,59.92022930891609,46.010767718625345,2.3146331556555726
+validation (attitude doublet 12.5 deg),"D direct, no loop (logged M in), main-study test",17.149131563418717,25.057062972859168,3.3204085307610716
