@@ -1,8 +1,8 @@
 Fourth study (ideas list items 1, 2, 4, 7, 8, 14 + the gap check of 2026-12-20). Unzip INTO projects/pinn_drone (no rm):
 adds dec2026_next.py, run_next.sh, merge_next.py and replaces dec2026_indirect.py (same results, adds options).
 
-2637 jobs, about 1500 core-hours, 14 tasks x 4 cores = about 27 h. The 12 h limit cuts each task, so send the same
-sbatch again after each cut (about 3 submits); finished jobs are skipped. All networks 20 seeds.
+2637 jobs, about 1500 core-hours, 14 tasks x 8 cores = about 14 h (27 h if only 4 cores). The 12 h limit cuts each task, so send the same
+sbatch again after each cut (about 2 submits); finished jobs are skipped. All networks 20 seeds.
 
   wide           400  PINC physics points over the system limits (pitch +-50 deg, rate +-600 deg/s, M +-0.65, x +-0.33 m,
                       v +-3.5 m/s); PINC indirect / output-error / learns its constants; in the loop
