@@ -1,0 +1,201 @@
+NEW INPUT TYPES (single-type training), mean over seeds
+                                                             pitch          x     
+                                                              mean  std  mean  std
+setup                     model                                                   
+direct (logged M in)      ChainNet FNN                         0.1  0.4  12.5  6.5
+                          ChainNet PINC (indirect constants)   0.7  1.4  11.9  4.9
+                          FNN                                  4.3  4.5   8.2  5.0
+                          PINC (indirect constants)            1.7  1.9   0.7  1.7
+                          PINC (inverse-PINN constants)        3.7  2.4   1.6  1.0
+                          PINC (learns its constants)          4.2  2.7   2.3  1.5
+                          PINC (output-error constants)        3.0  2.1   6.9  3.5
+                          solver (indirect constants)          0.0  NaN   2.4  NaN
+                          solver (inverse-PINN constants)      0.6  0.9  17.3  1.6
+                          solver (output-error constants)      5.9  NaN  36.7  NaN
+in the loop (setpoint in) ChainNet FNN                        35.4  2.5  76.8  5.4
+                          ChainNet PINC (indirect constants)  71.2  7.9  90.9  2.9
+                          FNN                                 33.6  5.0  69.4  6.7
+                          PINC (indirect constants)           73.8  6.5  89.9  3.5
+                          PINC (inverse-PINN constants)       72.5  3.8  88.6  3.2
+                          PINC (learns its constants)         72.6  6.9  87.7  4.8
+                          PINC (output-error constants)       69.6  4.7  90.9  3.9
+                          solver (indirect constants)         90.5  NaN  95.6  NaN
+                          solver (inverse-PINN constants)     62.1  0.8  93.4  0.2
+                          solver (output-error constants)     64.1  NaN  95.6  NaN
+VALIDATION, all mixed
+                                                                                            VAF_pitch       VAF_x      
+                                                                                                 mean   std  mean   std
+setup                     model                              test                                                      
+direct (logged M in)      ChainNet FNN                       validation attitude doublet          0.2   0.9   7.4  13.4
+                                                             validation long position chirp       0.0   0.0   0.0   0.0
+                                                             validation position steps            0.0   0.0  23.6  20.5
+                          ChainNet PINC (indirect constants) validation attitude doublet         18.8  24.0  63.1  13.3
+                                                             validation long position chirp       0.0   0.0   0.0   0.0
+                                                             validation position steps            0.0   0.0  11.8  19.2
+                          FNN                                validation attitude doublet          0.0   0.0   0.5   2.2
+                                                             validation long position chirp       0.0   0.0   0.0   0.0
+                                                             validation position steps            0.0   0.0  37.6  17.7
+                          PINC (indirect constants)          validation attitude doublet         28.5  25.1  26.7  24.1
+                                                             validation long position chirp       0.0   0.0   0.0   0.0
+                                                             validation position steps            0.0   0.0   0.0   0.0
+                          PINC (inverse-PINN constants)      validation attitude doublet          5.7   9.1  30.8  18.0
+                                                             validation long position chirp       0.0   0.0   0.0   0.0
+                                                             validation position steps            0.0   0.0   0.0   0.0
+                          PINC (learns its constants)        validation attitude doublet          2.0   5.0   7.2  14.8
+                                                             validation long position chirp       0.0   0.0   0.0   0.0
+                                                             validation position steps            0.0   0.0   0.0   0.0
+                          PINC (output-error constants)      validation attitude doublet          1.1   3.5  21.8  12.4
+                                                             validation long position chirp       0.0   0.0   0.0   0.0
+                                                             validation position steps            0.0   0.0   0.0   0.0
+                          solver (indirect constants)        validation attitude doublet          0.0   NaN  45.5   NaN
+                                                             validation long position chirp       0.0   NaN   0.0   NaN
+                                                             validation position steps            0.0   NaN   0.0   NaN
+                          solver (inverse-PINN constants)    validation attitude doublet         31.2   2.5  30.3   2.7
+                                                             validation long position chirp       0.0   0.0   0.0   0.0
+                                                             validation position steps           12.3   2.8  75.3   4.0
+                          solver (output-error constants)    validation attitude doublet         10.7   NaN  20.0   NaN
+                                                             validation long position chirp       2.9   NaN   0.0   NaN
+                                                             validation position steps           20.8   NaN  87.0   NaN
+in the loop (setpoint in) ChainNet FNN                       validation attitude doublet         87.1   1.1  73.5   1.7
+                                                             validation long position chirp      86.3   2.8  90.0   2.2
+                                                             validation position steps           90.0   2.7  99.6   0.1
+                          ChainNet PINC (indirect constants) validation attitude doublet         88.9   0.2  74.4   1.7
+                                                             validation long position chirp      96.2   0.4  96.7   0.2
+                                                             validation position steps           92.2   0.8  99.6   0.1
+                          FNN                                validation attitude doublet         88.0   0.4  75.3   1.2
+                                                             validation long position chirp      94.2   0.7  95.6   0.4
+                                                             validation position steps           92.0   1.2  99.6   0.0
+                          PINC (indirect constants)          validation attitude doublet         87.9   0.2  70.2   0.5
+                                                             validation long position chirp      97.0   0.2  96.7   0.2
+                                                             validation position steps           92.4   0.4  99.6   0.0
+                          PINC (inverse-PINN constants)      validation attitude doublet         85.8   0.3  68.7   1.0
+                                                             validation long position chirp      96.2   0.3  96.8   0.1
+                                                             validation position steps           89.9   0.6  99.6   0.0
+                          PINC (learns its constants)        validation attitude doublet         87.2   0.3  70.2   0.9
+                                                             validation long position chirp      95.9   0.5  96.7   0.2
+                                                             validation position steps           90.0   0.9  99.6   0.0
+                          PINC (output-error constants)      validation attitude doublet         85.4   0.4  68.6   1.1
+                                                             validation long position chirp      95.4   0.6  96.6   0.2
+                                                             validation position steps           89.0   0.9  99.6   0.0
+                          solver (indirect constants)        validation attitude doublet         86.7   NaN  69.8   NaN
+                                                             validation long position chirp      97.8   NaN  97.1   NaN
+                                                             validation position steps           94.5   NaN  99.8   NaN
+                          solver (inverse-PINN constants)    validation attitude doublet         75.1   0.4  60.8   0.9
+                                                             validation long position chirp      89.8   1.0  96.0   0.2
+                                                             validation position steps           63.7   2.2  99.7   0.0
+                          solver (output-error constants)    validation attitude doublet         72.0   NaN  55.4   NaN
+                                                             validation long position chirp      80.6   NaN  94.2   NaN
+                                                             validation position steps           71.6   NaN  99.5   NaN
+SPARSE (2-DOF all mixed, mean of 3 validation flights, loop)
+                                  VAF_pitch       VAF_x      
+                                       mean   std  mean   std
+n_pairs model                                                
+8.0     FNN                             0.9   2.0  23.4  14.4
+        PINC (indirect constants)       3.9   9.0  21.8  23.3
+20.0    FNN                             1.1   2.8  18.7  16.8
+        PINC (indirect constants)       5.3  12.1  34.3  17.8
+75.0    FNN                             4.6   7.8  22.3  21.0
+        PINC (indirect constants)      23.8  29.4  57.7  24.8
+300.0   FNN                            20.6  17.8  46.9  23.5
+        PINC (indirect constants)      76.1  18.6  88.1   1.7
+NOISE
+                                      VAF_pitch       VAF_x      
+                                           mean   std  mean   std
+noise model                                                      
+0.05  FNN                                  76.7   5.9  59.1   9.6
+      PINC (indirect constants)            90.3   1.1  79.0  10.3
+      solver (indirect constants)          93.0   0.0  88.9   0.0
+      solver (output-error constants)      74.7   0.5  83.0   0.3
+0.20  FNN                                  35.6  10.3  27.8  12.6
+      PINC (indirect constants)            62.1   5.1  38.2   9.5
+      solver (indirect constants)          93.0   0.1  89.1   0.1
+      solver (output-error constants)      74.2   1.9  82.9   1.0
+HORIZON pitch deg (2-DOF, all mixed, validation mean)
+                                    rmse_pitch_deg_0.1s  rmse_pitch_deg_0.5s  rmse_pitch_deg_1.0s  rmse_pitch_deg_2.0s  rmse_pitch_deg_5.0s  rmse_x_cm_0.1s  rmse_x_cm_0.5s  rmse_x_cm_1.0s  rmse_x_cm_2.0s  rmse_x_cm_5.0s
+model                                                                                                                                                                                                                      
+ChainNet FNN                                       0.31                 1.04                 1.35                 1.57                 1.71            0.19            1.36            2.51            3.03            4.39
+ChainNet PINC (indirect constants)                 0.28                 0.67                 0.95                 1.15                 0.99            0.17            1.17            2.15            2.89            3.73
+FNN                                                0.29                 1.00                 1.06                 1.09                 0.96            0.19            1.38            2.41            2.74            3.61
+PINC (indirect constants)                          0.27                 0.69                 0.90                 1.19                 0.93            0.18            1.27            2.31            3.00            3.80
+PINC (inverse-PINN constants)                      0.27                 0.70                 0.92                 1.13                 0.88            0.18            1.28            2.31            2.98            3.83
+PINC (learns its constants)                        0.29                 0.69                 0.91                 1.18                 0.93            0.18            1.27            2.28            2.99            3.73
+PINC (output-error constants)                      0.25                 0.76                 0.91                 1.14                 0.91            0.18            1.29            2.34            2.99            3.87
+solver (indirect constants)                        0.50                 0.82                 0.85                 1.22                 0.88            0.20            1.42            2.35            2.87            3.98
+solver (inverse-PINN constants)                    0.30                 1.22                 1.48                 1.43                 1.87            0.21            1.55            2.60            2.87            4.44
+solver (output-error constants)                    0.32                 1.51                 1.78                 1.78                 1.66            0.20            1.54            2.72            2.93            4.48
+LONG
+                                                VAF_long_pitch                                                                           VAF_long_x                                                         
+test                               validation attitude doublet validation long position chirp validation position steps validation attitude doublet validation long position chirp validation position steps
+model                                                                                                                                                                                                       
+ChainNet FNN                                              86.9                           84.7                      83.3                         7.0                           90.1                      99.0
+ChainNet PINC (indirect constants)                        88.7                           95.9                      91.0                        11.2                           97.1                      99.5
+FNN                                                       87.9                           93.9                      89.9                         8.4                           96.3                      99.4
+PINC (indirect constants)                                 87.8                           96.7                      90.1                        11.1                           97.3                      99.5
+PINC (inverse-PINN constants)                             85.7                           95.9                      87.4                        15.0                           97.3                      99.4
+PINC (learns its constants)                               87.1                           95.6                      86.7                        15.6                           97.3                      99.3
+PINC (output-error constants)                             85.4                           95.0                      86.2                        15.1                           97.2                      99.4
+solver (indirect constants)                               86.6                           97.8                      93.5                         3.3                           97.8                      99.8
+solver (inverse-PINN constants)                           75.1                           89.0                      60.0                         7.1                           96.4                      99.5
+solver (output-error constants)                           72.0                           79.4                      66.4                         5.3                           94.6                      99.3
+DELAY
+               mean   std   min   max
+dof train                            
+1   A impulse  24.4  18.1  10.9  67.2
+    all mixed  13.6   1.2  12.3  16.3
+2   all mixed  14.3   0.5  13.5  15.4
+                                      mean  std
+dof train     test                             
+1   A impulse V1 impulse              81.3  1.7
+              V2 steps                56.6  3.0
+              V3 long chirp            0.0  0.0
+              V4 step + chirp          0.0  0.0
+    all mixed V1 impulse               0.7  3.3
+              V2 steps                89.1  1.7
+              V3 long chirp            0.0  0.0
+              V4 step + chirp          0.0  0.0
+2   all mixed V5 attitude doublet     70.6  0.2
+              V6 position steps        0.0  0.0
+              V7 long position chirp  56.8  0.2
+                   k    cd      mu     b
+dof train                               
+1   A impulse  19.60  4.15   77.87  0.39
+    all mixed  10.20  0.98  137.74  0.43
+2   all mixed  21.51  0.00   64.53 -0.27
+1-DOF
+test                                                                                                        chirps  doublets: closed-loop parts  doublets: open-loop M injections  impulses (motors off)  steps  validation impulses  validation long chirp  validation step + chirp  validation steps
+train                                            setup                     model                                                                                                                                                                                                                      
+open loop only (impulses + doublet M injections) direct (logged M in)      FNN                                 0.0                          0.0                               6.0                   90.0    2.0                  7.0                    0.0                      0.0              22.0
+                                                                           PINC (inverse-PINN constants)       0.0                          0.0                               0.0                   22.0   65.0                  1.0                    0.0                      0.0              62.0
+                                                                           PINC (learns its constants)         0.0                          0.0                               0.0                    1.0   64.0                  0.0                    0.0                      0.0              56.0
+                                                                           PINC (output-error constants)       0.0                          0.0                               0.0                   48.0   60.0                 12.0                    0.0                      0.0              48.0
+                                                                           solver (inverse-PINN constants)    10.0                          0.0                               0.0                   27.0   77.0                  3.0                    0.0                      0.0              70.0
+                                                                           solver (output-error constants)    41.0                          0.0                               5.0                   82.0   56.0                 87.0                   24.0                      0.0              45.0
+                                                 in the loop (setpoint in) FNN                                70.0                          0.0                               NaN                    NaN   72.0                  NaN                   49.0                     51.0              73.0
+                                                                           PINC (inverse-PINN constants)      91.0                          0.0                               NaN                    NaN  100.0                  NaN                   76.0                     83.0              99.0
+                                                                           PINC (learns its constants)        96.0                          0.0                               NaN                    NaN  100.0                  NaN                   91.0                     93.0              99.0
+                                                                           PINC (output-error constants)      90.0                          0.0                               NaN                    NaN  100.0                  NaN                   72.0                     79.0              99.0
+                                                                           solver (inverse-PINN constants)    81.0                          0.0                               NaN                    NaN  100.0                  NaN                   52.0                     67.0              99.0
+                                                                           solver (output-error constants)    80.0                          0.0                               NaN                    NaN   99.0                  NaN                   50.0                     65.0              99.0
+steps + chirps + doublets                        direct (logged M in)      FNN                                31.0                          0.0                               0.0                    0.0   83.0                  0.0                    7.0                      0.0              82.0
+                                                                           PINC (indirect constants)           8.0                          0.0                               0.0                    0.0   71.0                  0.0                    5.0                      0.0              84.0
+                                                                           PINC (inverse-PINN constants)      41.0                          0.0                               0.0                    0.0   67.0                  0.0                    9.0                      0.0              74.0
+                                                                           PINC (learns its constants)        37.0                          0.0                               0.0                    0.0   72.0                  0.0                   24.0                      0.0              83.0
+                                                                           PINC (output-error constants)      38.0                          0.0                               0.0                    0.0   67.0                  0.0                   34.0                      0.0              72.0
+                                                                           solver (indirect constants)         0.0                          0.0                               0.0                    0.0   56.0                  0.0                    0.0                      0.0              87.0
+                                                                           solver (inverse-PINN constants)     3.0                          0.0                               0.0                   14.0   73.0                  3.0                    2.0                      0.0              77.0
+                                                                           solver (output-error constants)    44.0                          0.0                               0.0                   67.0   85.0                 71.0                   59.0                      0.0              77.0
+                                                 in the loop (setpoint in) FNN                               100.0                          0.0                               NaN                    NaN  100.0                  NaN                   98.0                     97.0             100.0
+                                                                           PINC (indirect constants)         100.0                          0.0                               NaN                    NaN  100.0                  NaN                   98.0                     98.0             100.0
+                                                                           PINC (inverse-PINN constants)      99.0                          0.0                               NaN                    NaN  100.0                  NaN                   97.0                     98.0             100.0
+                                                                           PINC (learns its constants)        99.0                          0.0                               NaN                    NaN  100.0                  NaN                   98.0                     98.0             100.0
+                                                                           PINC (output-error constants)      99.0                          0.0                               NaN                    NaN  100.0                  NaN                   99.0                     98.0             100.0
+                                                                           solver (indirect constants)       100.0                          0.0                               NaN                    NaN  100.0                  NaN                   97.0                     98.0             100.0
+                                                                           solver (inverse-PINN constants)    76.0                          0.0                               NaN                    NaN   99.0                  NaN                   59.0                     72.0              99.0
+                                                                           solver (output-error constants)    96.0                          0.0                               NaN                    NaN  100.0                  NaN                   94.0                     95.0             100.0
+2 attitude doublets {"att": {"gains": {"Kx": 1.0, "Kv": 3.57, "Kiv": 2.9, "th0": 0.0, "Ka": 10.12054541269856, "Kp": 0.10049732711747963, "Ki": -1.5007528509894564e-06, "Kd": 0.0009801166878445457}, "fit_VAF": 67.07090748983353, "Mmax": 0.643289}, "pos": {"gains": {"Kx": 1.0016756400536857, "Kv": 3.446400090152328, "Kiv": 3.3468806542901284, "th0": -0.023761760646892078, "Ka": 11.859771653237187, "Kp": 0.129217669699
+2 position steps {"att": {"gains": {"Kx": 1.0, "Kv": 3.57, "Kiv": 2.9, "th0": 0.0, "Ka": 10.12054541269856, "Kp": 0.10049732711747963, "Ki": -1.5007528509894564e-06, "Kd": 0.0009801166878445457}, "fit_VAF": 67.07090748983353, "Mmax": 0.643289}, "pos": {"gains": {"Kx": 1.0016756400536857, "Kv": 3.446400090152328, "Kiv": 3.3468806542901284, "th0": -0.023761760646892078, "Ka": 11.859771653237187, "Kp": 0.129217669699
+2 position chirp {"att": {"gains": {"Kx": 1.0, "Kv": 3.57, "Kiv": 2.9, "th0": 0.0, "Ka": 10.12054541269856, "Kp": 0.10049732711747963, "Ki": -1.5007528509894564e-06, "Kd": 0.0009801166878445457}, "fit_VAF": 67.07090748983353, "Mmax": 0.643289}, "pos": {"gains": {"Kx": 1.0016756400536857, "Kv": 3.446400090152328, "Kiv": 3.3468806542901284, "th0": -0.023761760646892078, "Ka": 11.859771653237187, "Kp": 0.129217669699
+2 velocity doublets {"att": {"gains": {"Kx": 1.0, "Kv": 3.57, "Kiv": 2.9, "th0": 0.0, "Ka": 10.12054541269856, "Kp": 0.10049732711747963, "Ki": -1.5007528509894564e-06, "Kd": 0.0009801166878445457}, "fit_VAF": 67.07090748983353, "Mmax": 0.643289}, "pos": {"gains": {"Kx": 1.0016756400536857, "Kv": 3.446400090152328, "Kiv": 3.3468806542901284, "th0": -0.023761760646892078, "Ka": 11.859771653237187, "Kp": 0.129217669699
+1 steps + chirps + doublets {"att": {"gains": {"Kx": 1.0, "Kv": 3.57, "Kiv": 2.9, "th0": 0.0, "Ka": 10.969226572824924, "Kp": 0.16521424906831494, "Ki": 0.33415359159527935, "Kd": 0.0014171719205283814}, "fit_VAF": 96.14056883681793, "Mmax": 0.6509685999999999}}
+2 all mixed {"att": {"gains": {"Kx": 1.0, "Kv": 3.57, "Kiv": 2.9, "th0": 0.0, "Ka": 10.12054541269856, "Kp": 0.10049732711747963, "Ki": -1.5007528509894564e-06, "Kd": 0.0009801166878445457}, "fit_VAF": 67.07090748983353, "Mmax": 0.643289}, "pos": {"gains": {"Kx": 1.0016756400536857, "Kv": 3.446400090152328, "Kiv": 3.3468806542901284, "th0": -0.023761760646892078, "Ka": 11.859771653237187, "Kp": 0.129217669699
+1 open loop only (impulses + doublet M injections) {"att": {"gains": {"Kx": 1.0, "Kv": 3.57, "Kiv": 2.9, "th0": 0.0, "Ka": 10.969226572824924, "Kp": 0.16521424906831494, "Ki": 0.33415359159527935, "Kd": 0.0014171719205283814}, "fit_VAF": 96.14056883681793, "Mmax": 0.6509685999999999}}
