@@ -606,10 +606,6 @@ def all_jobs():
             for r in RATIOS:
                 for seed in SEEDS:
                     add(kind='weights', dof=2, train=tr, model=model, seed=seed, ratio=r, cost=cost)
-    for tr in SWEEP_SETS:
-        for r in RATIOS:
-            for seed in SEEDS:
-                add(kind='weights', dof=2, train=tr, model='indirect inverse PINN', seed=seed, ratio=r, cost=100)
     for n in (300, 75, 20, 8):
         for model in ['PINC (indirect constants), wide collocation', 'PINC (indirect constants)', 'FNN']:
             for seed in SEEDS:
@@ -711,7 +707,7 @@ if __name__ == '__main__':
                 done.add(json.loads(line)['id'])
             except Exception:
                 pass
-    jobs.sort(key=lambda j: -j['cost'])
+    jobs.sort(key=lambda j: (j['kind'] == 'weights', -j['cost']))     # main results first, the ratio sweep last
     mine = [j for j in jobs[task::ntasks] if j['id'] not in done]
     print('next task', task, ':', len(mine), 'jobs to run', flush=True)
     with Pool(int(os.environ.get('NCORES', 4))) as p, open(f'{out}/next_task_{task:03d}_{int(time.time())}.jsonl', 'w') as f:
