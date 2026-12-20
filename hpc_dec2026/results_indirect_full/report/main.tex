@@ -1,0 +1,124 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{booktabs,graphicx,amsmath,float,xcolor}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\means}[1]{\par\smallskip\noindent\textbf{What it means.} #1\par\medskip}
+\newcommand{\T}[1]{\begin{center}\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{\input{T_#1.tex}}\end{center}}
+\title{ANT-X 2-DOF rig: indirect closed-loop study\\\large Full results of the third HPC run (1{,}167 jobs, 0 errors)}
+\author{Zakaria Aladem}
+\date{20 December 2026}
+\begin{document}
+\maketitle
+
+\section*{Short answer}
+\begin{enumerate}
+\item \textbf{The indirect method works for the 2-DOF rig, the direct one does not.} With the setpoint as input and the identified controller in the loop, the models reproduce pitch and $x$ on new input types and on validation flights (pitch VAF 86--98 with all the training data). With the logged motor command $M$ as input and no loop, every model scores close to 0.
+\item \textbf{Best model overall: the equation solver with indirect constants} (pitch VAF 90 on new input types, 93 at every noise level).
+\item \textbf{Best network: PINC.} On new input types PINC (indirect constants) reaches pitch VAF 74 against 34 for the FNN; with 300 training examples 76 against 21; with 20\,\% noise 62 against 36. With all the data the FNN catches up (91 vs 92).
+\item \textbf{Delay learned from data} by the inverse PINN: about 14\,ms (1-DOF $13.6\pm1.2$, 2-DOF $14.3\pm0.5$), not the 20\,ms taken from the ANT-X thesis.
+\item \textbf{1-DOF with the real controller:} trained on closed-loop flights every model reaches VAF 97--100 on steps and chirps; trained on open-loop data only, PINC (learns its constants) reaches 91 on the long validation chirp, the FNN 49.
+\item \textbf{Not done in this run:} the inverse PINN was fitted the direct way only (logged $M$ in); its constants were put into the loop for scoring. An indirect inverse PINN (controller inside the physics loss) is the open item.
+\end{enumerate}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{fig_main.png}
+\caption{Left: pitch VAF on input types not used for training, models inside the identified loop (mean $\pm$ spread over 20 seeds; grey = equation solver, blue = PINC, red = FNN). Middle: few training examples. Right: added measurement noise.}\end{figure}
+
+\section{Terms used}
+\begin{description}
+\item[Direct approach] (Ljung, \emph{System Identification}, ch.~13): ``use the input $u$ and output $y$ of the plant as if there were no feedback''. Here: logged $M$ in, pitch and $x$ out.
+\item[Indirect approach] (Ljung, ch.~13.5): ``identify the closed-loop system from the reference signal to the output, and compute the open-loop plant from it, using knowledge of the regulator''. Here: the plant equation is placed inside the identified controller, the setpoint is the input, and the plant constants are fitted by output error on pitch and $x$.
+\item[Output error] the constants are chosen so that the free-run simulation of the equation matches the measured output (least squares).
+\item[VAF] variance accounted for, $\mathrm{VAF}=100\,(1-\operatorname{var}(y-\hat y)/\operatorname{var}(y))$, clipped at 0. 100 = perfect.
+\item[Free run] (simulation) the model is started from the measured state and then only fed the input; it never sees the measurement again. Windows of 5\,s unless stated (``long'' = whole gap-free flight piece).
+\item[New input types] the model is trained on one type of flight (e.g.\ position steps) and scored on the other types.
+\item[Validation flights] flights never used for training (validation attitude doublet, validation position steps, validation long position chirp).
+\item[Seeds] each network was trained 20 times with different random starts; tables show mean $\pm$ spread (standard deviation). Solvers fitted by least squares are deterministic (one value).
+\end{description}
+
+\section{The controller}
+The structure is the one in the ANT-X flight-control code (lab PC):
+\begin{align*}
+v_{sp}&=\operatorname{clip}\!\big(K_x(x_{sp}-x)+v_{ff},\,\pm3.5\big), &
+F_x&=\operatorname{clip}\!\Big(K_v e_v+K_{iv}\!\int e_v\,dt,\,\pm14.1\Big), &
+\theta_{sp}&=\theta_0-\arctan\frac{F_x}{3.525},\\
+q_{sp}&=\operatorname{clip}\big(K_a(\theta_{sp}-\theta),\,\pm600^\circ/\mathrm{s}\big), &
+e&=q_{sp}-q, &
+M&=\operatorname{clip}\!\Big(K_p e+K_i\!\int e\,dt+K_d\dot e\Big).
+\end{align*}
+The gains were fitted to the logged $M$ of the training flights (never the validation flights). Each 2-DOF flight piece is flown in the mode it was logged in: pieces where the pitch setpoint moves are attitude mode, the rest position mode (the attitude-doublet flights move to their start point in position mode). Velocity doublets are position mode with the velocity setpoint added ($v_{ff}$).
+\T{controller}
+\means{In position mode the fitted gains are almost the code's gains (1.00 vs 1.0, 3.45 vs 3.57, 3.35 vs 2.9, 11.9 vs 11), so the controller in our model is the real one. The 2-DOF attitude-mode fit explains only 67\,\% of $M$: this is the weakest part and a limit to state in the paper.}
+
+\section{2-DOF: new input types (cross-input test)}
+Trained on one flight type (column), scored on the other three types, inside the loop. Pitch VAF:
+\T{cross_pitch}
+Same, $x$ VAF:
+\T{cross_x}
+\means{Every model with the drone's equation (solver or PINC) is far ahead of the FNN on pitch (62--90 vs 34). The indirect solver is the best (90). The position chirp is the hardest training set for every network (30--45): it excites mostly slow motion. $x$ is easier than pitch for all models because, inside the loop, $x$ follows its setpoint; pitch is the signal that separates the models.}
+
+\section{2-DOF: direct vs indirect (same models, same new-input tests)}
+\T{direct_loop}
+\means{Without the loop (logged $M$ in) nothing works on the 2-DOF rig: pitch VAF 0--6. With the loop the same models score 34--90. This is why all final 2-DOF results are indirect. The indirect constants are not a good open-loop plant on their own (direct 0): they are tuned for the plant together with the controller.}
+
+\section{2-DOF: trained on all flight types (all mixed)}
+Pitch VAF on every test (training flights and validation flights):
+\T{mixed_pitch}
+$x$ VAF:
+\T{mixed_x}
+\means{With every flight type in the training data, all networks score 85--97 and the FNN is as good as PINC. The solver with output-error or inverse-PINN constants is clearly worse on pitch (64--81 on validation). The validation attitude doublet is the hardest test for $x$ (55--75) for every model.}
+
+\section{Long rollout (whole flight pieces, all mixed)}
+\T{long}
+\means{Whole pieces (up to about 50\,s) give almost the same VAF as the 5\,s windows: inside the loop the models do not drift. The attitude-doublet $x$ is the exception (3--16): in attitude mode nothing pulls $x$ back, so small pitch errors add up over the whole piece.}
+
+\section{Horizon: error at a fixed time after the start (all mixed, validation flights)}
+Pitch RMSE in degrees (left five columns) and $x$ RMSE in cm (right five columns):
+\T{horizon}
+\means{All models start equal (0.3$^\circ$ at 0.1\,s). PINC and the indirect solver stay below about 1.2$^\circ$; the output-error and inverse-PINN solvers grow to 1.7--1.9$^\circ$. $x$ errors are 4--4.5\,cm after 5\,s for all models.}
+
+\section{Few data (all mixed, validation flights, inside the loop)}
+\T{sparse}
+\means{With 300 one-step examples PINC keeps most of its accuracy (pitch 76) while the FNN drops to 21. At 75 examples PINC is still ahead (24 vs 5). At 20 and 8 examples neither works. The physics loss is what carries PINC when data is short.}
+
+\section{Measurement noise (all mixed, validation flights)}
+Extra noise, as a fraction of each signal's spread, added to the training pitch, rate, $x$ and $v$; scored on the clean validation flights. Constants refitted on the noisy flights.
+\T{noise}
+\means{The indirect solver does not change at all (93): fitting a few constants by simulation averages the noise out. PINC loses less than the FNN (62 vs 36 at 20\,\%).}
+
+\section{Constants (2-DOF, all mixed)}
+Pitch: $\ddot\theta=-c_d\dot\theta-k\theta+\mu M(t-\tau)+b$. Translation: $\dot v=-\bar c\,v-\bar k(\theta-\theta_b)-F_c\tanh(v/0.01)$.
+\T{constants}
+\means{Constants depend on how they are found. Indirect fitting gives a stiffer, stronger pitch ($k$ 44, $\mu$ 208) with no damping ($c_d$ = 0, the controller supplies it); direct fitting gives $\mu$ 64--114. This is the known closed-loop bias of the direct approach. The translation constants agree across methods ($\bar k$ 3.0--3.4).}
+
+\section{Delay learned by the inverse PINN}
+The motor delay $\tau$ is trained together with the constants: $M(t-\tau)$ is read from the logged $M$ by linear interpolation, and $\tau$ is updated by back-propagation like the constants. Scored direct (logged $M$ in, as in the main study).
+\T{delay}
+\means{On all mixed data the delay settles at about 14\,ms with a small spread (1--1.2\,ms over 20 seeds). On impulses alone it is not identifiable (11--67\,ms). The 20\,ms used so far is close but slightly too long.}
+
+\section{1-DOF with the real controller}
+Closed-loop training (steps, chirps, doublets). Left five columns: inside the loop (pitch setpoint in). Right four columns: direct (logged $M$ in).
+\T{one_cl}
+Open-loop training only (impulses with motors off + the doublet $M$ injections):
+\T{one_ol}
+\means{Trained on closed-loop flights, every model follows the setpoint almost perfectly in the loop (97--100), except the inverse-PINN solver on chirps (59--76). Used direct, only the output-error solver also predicts the impulses (67--71). Trained on open-loop data only, PINC (learns its constants) is the best model in the loop (91 on the long validation chirp) and the FNN the worst (49). The doublet $M$ injections are not predicted by any model (0--6): the pitch moves very little during them. (Doublet closed-loop parts are not shown: the pitch is held almost still, so VAF is meaningless there.)}
+
+\section{Bode on the long validation position chirp (all mixed, inside the loop)}
+Gain from $x_{sp}$ to $x$ in dB:
+\T{bode}
+Phase in degrees:
+\T{bode_phase}
+\means{The solvers, ChainNet and PINC with output-error, inverse-PINN or learned constants follow the measured gain within about 1\,dB up to 0.3\,Hz and are 1--3\,dB too high (too little attenuation) from 0.5 to 1\,Hz. PINC (indirect constants) and the FNN are 2--4\,dB too low over the whole range, also at 0.1\,Hz: their $x$ answers slow setpoint changes slightly too weakly.}
+
+\section{Residual analysis (one step ahead, logged $M$ in, validation flights)}
+\T{resid}
+\means{The residuals are not white for any model (a white residual would have about 95\,\% of the autocorrelations inside the band). The models still leave a part of the dynamics unexplained; the indirect constants are worse here because they are not meant to be used without the loop.}
+
+\section{What is missing}
+\begin{itemize}
+\item \textbf{Indirect inverse PINN.} Here the inverse PINN was trained direct (logged $M$ in) and its constants were only placed into the loop. An indirect inverse PINN needs the identified controller inside the physics loss (its $M$ computed from the network's own pitch, rate, $x$, $v$, with the integrals summed over the time grid).
+\item \textbf{2-DOF attitude-mode controller} explains only 67\,\% of $M$.
+\item \textbf{Delay learned inside the PINC}: not possible in the same way (PINC is trained on one-step pairs with the delay already applied to $M$).
+\end{itemize}
+
+\noindent\small Data: \texttt{dec2026\_indirect\_results.csv} (19{,}844 rows). Code: \texttt{hpc\_dec2026/dec2026\_indirect.py}, tables \texttt{analyse\_indirect.py}.
+\end{document}

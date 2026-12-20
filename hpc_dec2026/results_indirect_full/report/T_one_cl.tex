@@ -1,0 +1,11 @@
+\begin{tabular}{lccccccccc}\toprule
+Model & steps & chirps & val.\ steps & val.\ long chirp & val.\ step+chirp & impulses & val.\ impulses & doublet M inj. & val.\ long chirp \\\midrule
+Solver (indirect consts.) & 100 & 100 & 100 & 97 & 98 & 0 & 0 & 0 & 0 \\
+Solver (output-error consts.) & 100 & 96 & 100 & 94 & 95 & 67 & 71 & 0 & 59 \\
+Solver (inverse-PINN consts.) & 99 & 76 $\pm$ 11 & 99 & 59 $\pm$ 10 & 72 $\pm$ 7 & 14 $\pm$ 7 & 3 $\pm$ 4 & 0 & 2 $\pm$ 4 \\
+PINC (indirect consts.) & 100 & 100 & 100 & 98 & 98 & 0 & 0 & 0 & 5 $\pm$ 7 \\
+PINC (output-error consts.) & 100 & 99 & 100 & 99 & 98 & 0 & 0 & 0 & 34 $\pm$ 11 \\
+PINC (inverse-PINN consts.) & 100 & 99 & 100 & 97 $\pm$ 1 & 98 & 0 & 0 & 0 & 9 $\pm$ 11 \\
+PINC (learns its consts.) & 100 & 99 & 100 & 98 & 98 & 0 & 0 & 0 & 24 $\pm$ 13 \\
+FNN & 100 & 100 & 100 & 98 $\pm$ 1 & 97 $\pm$ 1 & 0 & 0 & 0 & 7 $\pm$ 12 \\
+\bottomrule\end{tabular}

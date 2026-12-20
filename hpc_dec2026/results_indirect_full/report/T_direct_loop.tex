@@ -1,0 +1,13 @@
+\begin{tabular}{lcccc}\toprule
+Model & direct pitch & direct $x$ & loop pitch & loop $x$ \\\midrule
+Solver (indirect consts.) & 0 & 2 & 90 & 96 \\
+Solver (output-error consts.) & 6 & 37 & 64 & 96 \\
+Solver (inverse-PINN consts.) & 1 $\pm$ 1 & 17 $\pm$ 2 & 62 $\pm$ 1 & 93 \\
+PINC (indirect consts.) & 2 $\pm$ 2 & 1 $\pm$ 2 & 74 $\pm$ 7 & 90 $\pm$ 3 \\
+PINC (output-error consts.) & 3 $\pm$ 2 & 7 $\pm$ 3 & 70 $\pm$ 5 & 91 $\pm$ 4 \\
+PINC (inverse-PINN consts.) & 4 $\pm$ 2 & 2 $\pm$ 1 & 73 $\pm$ 4 & 89 $\pm$ 3 \\
+PINC (learns its consts.) & 4 $\pm$ 3 & 2 $\pm$ 1 & 73 $\pm$ 7 & 88 $\pm$ 5 \\
+ChainNet PINC (indirect consts.) & 1 $\pm$ 1 & 12 $\pm$ 5 & 71 $\pm$ 8 & 91 $\pm$ 3 \\
+FNN & 4 $\pm$ 5 & 8 $\pm$ 5 & 34 $\pm$ 5 & 69 $\pm$ 7 \\
+ChainNet FNN & 0 & 13 $\pm$ 6 & 35 $\pm$ 2 & 77 $\pm$ 5 \\
+\bottomrule\end{tabular}

@@ -1,0 +1,14 @@
+\begin{tabular}{lccccccc}\toprule
+Model & 0.05 Hz & 0.1 Hz & 0.2 Hz & 0.3 Hz & 0.5 Hz & 0.7 Hz & 1 Hz \\\midrule
+measured & -45 & -45 & -65 & -91 & -131 & -150 & -161 \\
+Solver (indirect consts.) & -47 & -47 & -66 & -90 & -129 & -154 & -177 \\
+Solver (output-error consts.) & -51 & -51 & -74 & -101 & -144 & -170 & 162 \\
+Solver (inverse-PINN consts.) & -51 & -51 & -73 & -100 & -134 & -154 & -176 \\
+PINC (indirect consts.) & -44 & -44 & -67 & -54 & -92 & -67 & 24 \\
+PINC (output-error consts.) & -48 & -48 & -69 & -93 & -133 & -158 & 124 \\
+PINC (inverse-PINN consts.) & -48 & -48 & -69 & -93 & -132 & -156 & -107 \\
+PINC (learns its consts.) & -48 & -48 & -69 & -92 & -131 & -156 & -0 \\
+ChainNet PINC (indirect consts.) & -48 & -48 & -70 & -95 & -135 & -158 & -70 \\
+FNN & -13 & -13 & -30 & -24 & -85 & -7 & 31 \\
+ChainNet FNN & -47 & -47 & -70 & -100 & -147 & -172 & -1 \\
+\bottomrule\end{tabular}

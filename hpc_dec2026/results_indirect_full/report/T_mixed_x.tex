@@ -1,0 +1,13 @@
+\begin{tabular}{lccccccc}\toprule
+Model & att.\ doublets & pos.\ steps & pos.\ chirp & vel.\ doublets & val.\ att.\ doublet & val.\ pos.\ steps & val.\ long pos.\ chirp \\\midrule
+Solver (indirect consts.) & 94 & 100 & 96 & 100 & 70 & 100 & 97 \\
+Solver (output-error consts.) & 92 & 99 & 94 & 99 & 55 & 99 & 94 \\
+Solver (inverse-PINN consts.) & 93 & 100 & 94 & 99 & 61 $\pm$ 1 & 100 & 96 \\
+PINC (indirect consts.) & 93 & 100 & 96 & 99 & 70 & 100 & 97 \\
+PINC (output-error consts.) & 93 & 100 & 96 & 99 & 69 $\pm$ 1 & 100 & 97 \\
+PINC (inverse-PINN consts.) & 94 & 100 & 96 & 99 & 69 $\pm$ 1 & 100 & 97 \\
+PINC (learns its consts.) & 93 & 100 & 96 & 99 & 70 $\pm$ 1 & 100 & 97 \\
+ChainNet PINC (indirect consts.) & 91 $\pm$ 2 & 100 & 97 & 99 & 74 $\pm$ 2 & 100 & 97 \\
+FNN & 91 $\pm$ 3 & 100 & 97 & 100 & 75 $\pm$ 1 & 100 & 96 \\
+ChainNet FNN & 93 $\pm$ 1 & 100 & 98 & 99 & 73 $\pm$ 2 & 100 & 90 $\pm$ 2 \\
+\bottomrule\end{tabular}

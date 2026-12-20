@@ -1,0 +1,13 @@
+\begin{tabular}{lcccccc}\toprule
+Model & pitch: val.\ att.\ doublet & pitch: val.\ pos.\ steps & pitch: val.\ long pos.\ chirp & $x$: val.\ att.\ doublet & $x$: val.\ pos.\ steps & $x$: val.\ long pos.\ chirp \\\midrule
+Solver (indirect consts.) & 87 & 93 & 98 & 3 & 100 & 98 \\
+Solver (output-error consts.) & 72 & 66 & 79 & 5 & 99 & 95 \\
+Solver (inverse-PINN consts.) & 75 & 60 $\pm$ 3 & 89 $\pm$ 1 & 7 $\pm$ 1 & 99 & 96 \\
+PINC (indirect consts.) & 88 & 90 $\pm$ 1 & 97 & 11 $\pm$ 3 & 100 & 97 \\
+PINC (output-error consts.) & 85 & 86 $\pm$ 1 & 95 $\pm$ 1 & 15 $\pm$ 6 & 99 & 97 \\
+PINC (inverse-PINN consts.) & 86 & 87 $\pm$ 1 & 96 & 15 $\pm$ 5 & 99 & 97 \\
+PINC (learns its consts.) & 87 & 87 $\pm$ 1 & 96 $\pm$ 1 & 16 $\pm$ 5 & 99 & 97 \\
+ChainNet PINC (indirect consts.) & 89 & 91 $\pm$ 1 & 96 & 11 $\pm$ 9 & 99 & 97 \\
+FNN & 88 & 90 $\pm$ 2 & 94 $\pm$ 1 & 8 $\pm$ 16 & 99 & 96 \\
+ChainNet FNN & 87 $\pm$ 1 & 83 $\pm$ 6 & 85 $\pm$ 3 & 7 $\pm$ 7 & 99 & 90 $\pm$ 3 \\
+\bottomrule\end{tabular}
