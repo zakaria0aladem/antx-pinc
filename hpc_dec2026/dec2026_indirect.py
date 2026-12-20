@@ -221,7 +221,7 @@ def loop_tables(dof, test):
 
 # ---------------------------------------------------------------- plants: 4 states (pitch, rate, x, v) -> next 4 states, all windows at once
 def series_solver(P, C=None):
-    def step(s, u, ub, th_b):
+    def step(s, u, ub, th_b, **kw):
         th, q = S.solver_step(s[:, 0], s[:, 1], u, S.accel_pitch, P)
         x, v = (S.solver_step(s[:, 2], s[:, 3], s[:, 0], S.accel_cart, C) if C is not None else (s[:, 2], s[:, 3]))
         return np.column_stack([th, q, x, v])
@@ -233,7 +233,7 @@ def T(a):
 
 
 def series_net(pnet, cnet=None):
-    def step(s, u, ub, th_b):
+    def step(s, u, ub, th_b, **kw):
         with torch.no_grad():
             dt = torch.full((len(s), 1), DT)
             th, q = pnet(T(s[:, 0]), T(s[:, 1]), T(u), T(ub), dt)
@@ -245,7 +245,7 @@ def series_net(pnet, cnet=None):
 
 
 def chain_net(net):
-    def step(s, u, ub, th_b):
+    def step(s, u, ub, th_b, **kw):
         with torch.no_grad():
             return net(torch.tensor(s, dtype=torch.float32), T(u), T(ub), torch.full((len(s), 1), DT)).numpy()
     return step
@@ -270,7 +270,8 @@ def run_loop(ws, dof, plant):
     e = inner(G, ths, s[:, 0], s[:, 1])
     rest = G['Kp'] * e + G['Ki'] * (I1 + e * DT) + G['Kd'] * (e - e_prev) / DT
     I1 = I1 + (M0 - rest) / G['Ki'] if abs(G['Ki']) > 1e-3 else I1
-    m_prev = m_prev2 = M0
+    d = getattr(plant, 'delay', 1)                               # steps between the controller's M and the motors
+    hist = [M0] * (d + 3)                                         # hist[-1] = newest M
     th_b = s[:, 0]
     out = [s]
     for k in range(sp.shape[1] - 1):
@@ -282,20 +283,20 @@ def run_loop(ws, dof, plant):
         I1 = I1 + e * DT
         m = np.clip(G['Kp'] * e + G['Ki'] * I1 + G['Kd'] * (e - e_prev) / DT, -Mmax, Mmax)
         e_prev = e
-        s_new = clip4(plant(s, m_prev, m_prev2, th_b))
+        hist = (hist + [m])[-(d + 3):]                             # u = M from d steps ago, ub/ubb one and two steps older
+        s_new = clip4(plant(s, hist[-1 - d], hist[-2 - d], th_b, ubb=hist[-3 - d]))
         th_b, s = s[:, 0], s_new
-        m_prev2, m_prev = m_prev, m
         out.append(s)
     return np.stack(out, 1)                                       # (windows, steps, 4)
 
 
 def run_direct(ws, dof, plant):
     # no loop: logged M (felt 20 ms later) in
-    U = col(ws, 'Md')
+    U = col(ws, getattr(plant, 'ucol', 'Md'))                     # 'M' for models that apply their own delay
     s = np.column_stack([col(ws, c)[:, 0] for c in ('th', 'q', 'x', 'vx')])
     th_b, out = s[:, 0], [s]
     for k in range(U.shape[1] - 1):
-        s_new = clip4(plant(s, U[:, k], U[:, k - 1] if k else U[:, 0], th_b))
+        s_new = clip4(plant(s, U[:, k], U[:, max(k - 1, 0)], th_b, ubb=U[:, max(k - 2, 0)]))
         th_b, s = s[:, 0], s_new
         out.append(s)
     return np.stack(out, 1)
