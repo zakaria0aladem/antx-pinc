@@ -47,7 +47,7 @@ BIG_SETS = ['steps + chirps + doublets', 'open loop only (impulses + doublet M i
 
 # ---------------------------------------------------------------- PINC training (copy of the main study's, with options)
 def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=1.0, n_phys=2000, learn=None,
-               limits=None, stride=1):
+               limits=None, stride=1, n_pairs=None):
     # limits: collocation box from the system limits (else training range + 20 %); stride: one model step = stride x 0.02 s
     # (input = M averaged over the step); learn = start values -> constants trained with the network
     torch.manual_seed(seed)
@@ -63,6 +63,8 @@ def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=
             continue
         rows.append(np.column_stack([z[1:-1], v[1:-1], u[1:-1], u[:-2], z[2:], v[2:]]))
     A = np.vstack(rows)
+    if n_pairs is not None:                                       # sparse data: only this many one-step examples, at random
+        A = A[rng.choice(len(A), min(n_pairs, len(A)), replace=False)]
     z0, v0, u0, ub0, z1, v1 = [torch.tensor(A[:, i], dtype=torch.float32).view(-1, 1) for i in range(6)]
     h = DT * stride
     d = (A[:, 4:6] - A[:, :2]).std(0) + 1e-9
@@ -111,12 +113,12 @@ def series(dof, tabs, P, C, seed, ucol='Md', **kw):
     lc = {k: S.START[k] for k in KC if k not in (kw.get('fix_c') or {})} if learn else None
     fp, fc = kw.pop('fix_p', None) or {}, kw.pop('fix_c', None) or {}
     out = train_pinc([mk(ucol)(p) for p in tabs], S.accel_pitch, {**(P or {}), **fp}, seed=seed, learn=lp, limits=kw.get('lim_p'),
-                     w_phys=kw.get('w_phys', 1.0))
+                     w_phys=kw.get('w_phys', 1.0), n_pairs=kw.get('n_pairs'))
     pnet, P2 = out if learn else (out, P)
     cnet, C2 = None, C
     if dof == 2:
         out = train_pinc([I.ctab(p) for p in tabs], S.accel_cart_torch, {**(C or {}), **fc}, seed=seed, learn=lc,
-                         limits=kw.get('lim_c'), w_phys=kw.get('w_phys', 1.0))
+                         limits=kw.get('lim_c'), w_phys=kw.get('w_phys', 1.0), n_pairs=kw.get('n_pairs'))
         cnet, C2 = out if learn else (out, C)
     return I.series_net(pnet, cnet), dict(pitch=P2, cart=C2)
 
@@ -130,12 +132,25 @@ def with_delay(plant, delay, ucol):
 def job_wide(dof, train, model, seed):
     Id = I.identify(dof, train)
     tabs = I.train_tables(dof, train)
+    if 'learns' in model:
+        plant, consts = series(dof, tabs, None, None, seed, learn=True, lim_p=LIMITS['pitch'], lim_c=LIMITS['cart'])
+        return [dict(r, constants=json.dumps(consts)) for r in I.evaluate(dof, plant, model + ', wide collocation')]
     ind = 'indirect' in model
     P, C = (Id['ind_pitch'], Id['ind_cart']) if ind else (Id['oe_pitch'], Id['oe_cart'])
     if P is None:
         return []
     plant, _ = series(dof, tabs, P, C, seed, lim_p=LIMITS['pitch'], lim_c=LIMITS['cart'])
     return I.evaluate(dof, plant, model + ', wide collocation')
+
+
+def job_wide_sparse(model, n_pairs, seed):
+    # few data: 2-DOF all mixed, n_pairs one-step examples per network; wide vs data-range collocation vs FNN
+    Id = I.identify(2, 'all mixed')
+    tabs = I.train_tables(2, 'all mixed')
+    lim = dict(lim_p=LIMITS['pitch'], lim_c=LIMITS['cart']) if 'wide' in model else {}
+    plant, _ = series(2, tabs, Id['ind_pitch'], Id['ind_cart'], seed, n_pairs=n_pairs,
+                      w_phys=0.0 if model == 'FNN' else 1.0, **lim)
+    return [dict(r, n_pairs=n_pairs) for r in I.evaluate(2, plant, model)]
 
 
 # ---------------------------------------------------------------- 2: indirect inverse PINN
@@ -156,19 +171,26 @@ def ctrl_torch(G, mode, w, th, q, x, v, Mmax):
     return torch.clamp(G['Kp'] * e + G['Ki'] * I1 + G['Kd'] * (e - e_prev) / DT, -Mmax, Mmax)
 
 
-def train_ind_ipinn(w, dof, seed, steps=INV_STEPS, w_data=S.W_DATA):
+def train_ind_ipinn(w, dof, seed, steps=INV_STEPS, w_data=S.W_DATA, learn_tau=False, tau0=0.010, n_data=None, noise=0.0):
     torch.manual_seed(seed)
     mode = w['mode'].iloc[0]
     Cc = I.controller(dof, mode)
     G, Mmax = Cc['G'], Cc['Mmax']
     t = w.t.values - w.t.values[0]
     tt = S.T_(t)
-    th_m, x_m = S.T_(w.th.values), S.T_(w.x.values - w.x.values[0])
+    rng = np.random.default_rng(seed + 1000)
+    th_v, x_v = w.th.values.copy(), w.x.values - w.x.values[0]
+    if noise:                                                     # + noise of this fraction of the signal std (data only)
+        th_v = th_v + noise * th_v.std() * rng.standard_normal(len(th_v))
+        x_v = x_v + noise * x_v.std() * rng.standard_normal(len(x_v))
+    th_m, x_m = S.T_(th_v), S.T_(x_v)
+    keep = torch.arange(len(th_v)) if n_data is None else torch.tensor(np.sort(rng.choice(len(th_v), max(n_data, 2), replace=False)))
     net = S.TimeNet(t[-1], S.SCALE, outputs=2 if dof == 2 else 1)
     keys = KP + (KC if dof == 2 else ())
     hat = {k: torch.nn.Parameter(torch.tensor(float(np.log(max(S.START[k], 1e-3)) if k in S.POSITIVE else S.START[k]))) for k in keys}
     now = lambda: {k: (p.exp() if k in S.POSITIVE else p) for k, p in hat.items()}
-    opt = torch.optim.Adam(list(net.parameters()) + list(hat.values()), lr=1e-3)
+    a_tau = torch.nn.Parameter(torch.tensor(float(np.log(tau0 / (2 * DT - tau0)))))   # tau = 2 DT sigmoid(a), 0..40 ms
+    opt = torch.optim.Adam(list(net.parameters()) + list(hat.values()) + ([a_tau] if learn_tau else []), lr=1e-3)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=1e-3 / 20)
     M0 = torch.full((1, 1), float(w.M.iloc[0]))
     for i in range(steps):
@@ -186,16 +208,43 @@ def train_ind_ipinn(w, dof, seed, steps=INV_STEPS, w_data=S.W_DATA):
         else:
             x = v = torch.zeros_like(th)
         M = ctrl_torch(G, mode, w, th, q, x, v, Mmax)
-        Mf = torch.cat([M0, M[:-1]], 0)                           # felt one step (20 ms) later
+        M1 = torch.cat([M0, M[:-1]], 0)                           # M one step (20 ms) earlier
+        if learn_tau:                                             # M(t - tau): hat interpolation of M_k, M_k-1, M_k-2
+            r = 2 * torch.sigmoid(a_tau)                          # tau / DT in [0, 2]
+            M2 = torch.cat([M0, M1[:-1]], 0)
+            Mf = torch.relu(1 - r) * M + (1 - (r - 1).abs()) * M1 + torch.relu(r - 1) * M2
+        else:
+            Mf = M1                                               # felt one step (20 ms) later
         phys = (((qd - S.accel_pitch(th, q, Mf, **{k: c[k] for k in KP})) / S.SCALE) ** 2).mean()
-        data = (((th - th_m) / S.SCALE) ** 2).mean()
+        data = (((th[keep] - th_m[keep]) / S.SCALE) ** 2).mean()
         if dof == 2:
             phys = phys + (((vd - S.accel_cart_torch(x, v, th, **{k: c[k] for k in KC})) / S.SCALE) ** 2).mean()
-            data = data + (((out[:, 1:2] - x_m) / S.SCALE) ** 2).mean()
+            data = data + (((out[keep, 1:2] - x_m[keep]) / S.SCALE) ** 2).mean()
         (phys + w_data * data).backward()
         opt.step()
         sched.step()
-    return {k: float(x.detach()) for k, x in now().items()}
+    out = {k: float(x.detach()) for k, x in now().items()}
+    if learn_tau:
+        out['tau_ms'] = float(1000 * 2 * DT * torch.sigmoid(a_tau).detach())
+    return out
+
+
+def tau_mix(tau_ms):
+    r = min(max(tau_ms / 1000 / DT, 0.0), 2.0)
+    return lambda a, b, c: max(1 - r, 0) * a + (1 - abs(r - 1)) * b + max(r - 1, 0) * c
+
+
+def tau_solver(P, C, tau_ms, base=None):
+    # model fed with M(t - tau) built from the raw M history (u = M_k, ub = M_k-1, ubb = M_k-2), any tau in 0..40 ms
+    base = base or I.series_solver(P, C)
+    r = min(max(tau_ms / 1000 / DT, 0.0), 2.0)
+    mix = lambda a, b, c: max(1 - r, 0) * a + (1 - abs(r - 1)) * b + max(r - 1, 0) * c
+
+    def step(s, u, ub, th_b, ubb=None, **kw):
+        ubb = ub if ubb is None else ubb
+        uf = mix(u, ub, ubb)
+        return base(s, uf, mix(ub, ubb, ubb), th_b, ubb=mix(ubb, ubb, ubb))
+    return with_delay(step, 0, 'M')
 
 
 def busiest(ws, n=3):
@@ -211,8 +260,49 @@ def job_ind_ipinn(dof, train, seed):
     P, C = {k: c[k] for k in KP}, ({k: c[k] for k in KC} if dof == 2 else None)
     consts = json.dumps(dict(pitch=P, cart=C, per_window=fits))
     plant, _ = series(dof, tabs, P, C, seed)
-    return ([dict(r, constants=consts) for r in I.evaluate(dof, I.series_solver(P, C), 'solver (indirect inverse-PINN constants)')] +
+    rows = ([dict(r, constants=consts) for r in I.evaluate(dof, I.series_solver(P, C), 'solver (indirect inverse-PINN constants)')] +
             [dict(r, constants=consts) for r in I.evaluate(dof, plant, 'PINC (indirect inverse-PINN constants)')])
+    # same, with the delay learned inside the indirect inverse PINN (start 10 ms, range 0..40 ms)
+    fits = [train_ind_ipinn(w, dof, seed, learn_tau=True) for w in ws]
+    c = {k: float(np.mean([f[k] for f in fits])) for k in fits[0]}
+    P, C = {k: c[k] for k in KP}, ({k: c[k] for k in KC} if dof == 2 else None)
+    consts = json.dumps(dict(pitch=P, cart=C, tau_ms=c['tau_ms'], per_window=fits))
+    rows += [dict(r, constants=consts, tau_ms=c['tau_ms']) for r in
+             I.evaluate(dof, tau_solver(P, C, c['tau_ms']), 'solver (indirect inverse-PINN constants and learned delay)')]
+    mix = tau_mix(c['tau_ms'])                                    # PINC trained on M(t - tau) with the same constants
+    tabs_tau = []
+    for p in tabs:
+        p = p.copy()
+        m = p.M.values
+        p['Mtau'] = mix(m, np.r_[m[:1], m[:-1]], np.r_[m[:2], m[:-2]])
+        tabs_tau.append(p)
+    pl, _ = series(dof, tabs_tau, P, C, seed, ucol='Mtau')
+    rows += [dict(r, constants=consts, tau_ms=c['tau_ms']) for r in
+             I.evaluate(dof, tau_solver(P, C, c['tau_ms'], base=pl), 'PINC (indirect inverse-PINN constants and learned delay)')]
+    return rows
+
+
+def job_ind_ipinn_few(n_pairs, noise, seed):
+    # indirect inverse PINN, 2-DOF all mixed: n_pairs measured points in the data loss (split over the 3 windows) or noisy data
+    tabs = I.train_tables(2, 'all mixed')
+    ws = busiest([w for w in I.wins([p for p in tabs if 'mode' in p]) if len(w) == I.W])
+    nd = None if n_pairs is None else max(n_pairs // len(ws), 2)
+    fits = [train_ind_ipinn(w, 2, seed, n_data=nd, noise=noise) for w in ws]
+    c = {k: float(np.mean([f[k] for f in fits])) for k in fits[0]}
+    P, C = {k: c[k] for k in KP}, {k: c[k] for k in KC}
+    return [dict(r, n_pairs=n_pairs, noise=noise, constants=json.dumps(dict(pitch=P, cart=C))) for r in
+            I.evaluate(2, I.series_solver(P, C), 'solver (indirect inverse-PINN constants)')]
+
+
+def job_weights_ind_ipinn(train, ratio, seed):
+    # indirect inverse PINN with data weight = ratio (physics weight 1), fixed 20 ms delay -> solver in the loop
+    tabs = I.train_tables(2, train)
+    ws = busiest([w for w in I.wins([p for p in tabs if 'mode' in p]) if len(w) == I.W])
+    fits = [train_ind_ipinn(w, 2, seed, w_data=ratio) for w in ws]
+    c = {k: float(np.mean([f[k] for f in fits])) for k in fits[0]}
+    P, C = {k: c[k] for k in KP}, {k: c[k] for k in KC}
+    return [dict(r, ratio=ratio, constants=json.dumps(dict(pitch=P, cart=C))) for r in
+            I.evaluate(2, I.series_solver(P, C), 'solver (indirect inverse-PINN constants)')]
 
 
 # ---------------------------------------------------------------- 3: weight sweep (ratio = data weight / physics weight)
@@ -234,40 +324,51 @@ from functools import lru_cache
 
 
 @lru_cache(maxsize=None)
-def identify_reduced(train, variant):
+def identify_reduced(train, variant, dof=2):
     # indirect constants for the reduced equation (fixed parts held at 0; no delay = M reaches the motors at once)
     from scipy.optimize import least_squares
     V = VARIANTS[variant]
     fp, fc, d = V.get('fix_p', {}), V.get('fix_c', {}), V.get('delay', 1)
     ucol = 'M' if d == 0 else 'Md'
-    tabs = I.train_tables(2, train)
+    tabs = I.train_tables(dof, train)
     P_oe = S.fit_oe(S.windows([pd.DataFrame(dict(t=p.t, z=p.th, v=p.q, u=p[ucol])) for p in tabs], 50), 'pitch',
                     tuple(k for k in KP if k not in fp), S.START, fixed=fp)
-    C_oe = S.fit_oe(S.windows([I.ctab(p) for p in tabs], 250), 'cart', tuple(k for k in KC if k not in fc), S.START, fixed=fc)
-    ws = I.wins([p for p in tabs if 'mode' in p])
-    yth, yx = np.concatenate([w.th.values for w in ws]), np.concatenate([w.x.values for w in ws])
-    kp, kc = [k for k in KP if k not in fp], [k for k in KC if k not in fc]
+    C_oe = (S.fit_oe(S.windows([I.ctab(p) for p in tabs], 250), 'cart', tuple(k for k in KC if k not in fc), S.START, fixed=fc)
+            if dof == 2 else {})
+    ws = I.wins([p for p in tabs if 'mode' in p])                 # loop windows: flights with the controller on
+    yth = np.concatenate([w.th.values for w in ws])
+    yx = np.concatenate([w.x.values for w in ws]) if dof == 2 else None
+    kp, kc = [k for k in KP if k not in fp], ([k for k in KC if k not in fc] if dof == 2 else [])
 
     def err(a):
-        P, C = {**fp, **dict(zip(kp, a[:len(kp)]))}, {**fc, **dict(zip(kc, a[len(kp):]))}
-        pred = np.vstack(I.play(I.run_loop, ws, 2, with_delay(I.series_solver(P, C), d, ucol)))
-        return np.r_[(pred[:, 0] - yth) / yth.std(), (pred[:, 2] - yx) / yx.std()]
+        P, C = {**fp, **dict(zip(kp, a[:len(kp)]))}, ({**fc, **dict(zip(kc, a[len(kp):]))} if dof == 2 else None)
+        pred = np.vstack(I.play(I.run_loop, ws, dof, with_delay(I.series_solver(P, C), d, ucol)))
+        e = (pred[:, 0] - yth) / yth.std()
+        return np.r_[e, (pred[:, 2] - yx) / yx.std()] if dof == 2 else e
 
     lo, hi = I.bounds(kp + kc)
     a0 = np.clip([P_oe[k] for k in kp] + [C_oe[k] for k in kc], lo, hi)
     r = least_squares(err, a0, bounds=(lo, hi), max_nfev=30 if QUICK else None)
-    return {**fp, **dict(zip(kp, map(float, r.x[:len(kp)])))}, {**fc, **dict(zip(kc, map(float, r.x[len(kp):])))}, d, ucol
+    return ({**fp, **dict(zip(kp, map(float, r.x[:len(kp)])))},
+            ({**fc, **dict(zip(kc, map(float, r.x[len(kp):])))} if dof == 2 else None), d, ucol)
 
 
-def job_incomplete(train, variant, model, seed):
+def job_incomplete(train, variant, model, seed, dof=2):
     V = VARIANTS[variant]
-    P, C, d, ucol = identify_reduced(train, variant)
-    tabs = I.train_tables(2, train)
+    P, C, d, ucol = identify_reduced(train, variant, dof)
+    tabs = I.train_tables(dof, train)
+    fp, fc = V.get('fix_p') or {}, V.get('fix_c') or {}
     if model == 'solver (indirect constants)':
         plant, consts = I.series_solver(P, C), dict(pitch=P, cart=C)
+    elif model == 'inverse PINN':                                 # direct inverse PINN on the reduced equation -> solver
+        P = {**fp, **S.inverse_pinn([pd.DataFrame(dict(t=p.t, z=p.th, v=p.q, u=p[ucol])) for p in tabs], 'pitch',
+                                    tuple(k for k in KP if k not in fp), S.START, seed)}
+        C = {**fc, **S.inverse_pinn([I.ctab(p) for p in tabs], 'cart', tuple(k for k in KC if k not in fc), S.START, seed)} if dof == 2 else None
+        plant, consts = I.series_solver(P, C), dict(pitch=P, cart=C)
+        model = 'solver (inverse-PINN constants)'
     else:
-        plant, consts = series(2, tabs, P, C, seed, ucol=ucol, learn='learns' in model, fix_p=V.get('fix_p'), fix_c=V.get('fix_c'))
-    rows = I.evaluate(2, with_delay(plant, d, ucol), model)
+        plant, consts = series(dof, tabs, P, C, seed, ucol=ucol, learn='learns' in model, fix_p=V.get('fix_p'), fix_c=V.get('fix_c'))
+    rows = I.evaluate(dof, with_delay(plant, d, ucol), model)
     return [dict(r, variant=variant, constants=json.dumps(consts)) for r in rows]
 
 
@@ -302,16 +403,16 @@ def free_run(ws, step):
     return out
 
 
-def solver_k(c, h, sub):
+def solver_k(c, h, sub, accel=None):
     def step(z, v, u, ub):
         for _ in range(sub):
-            z, v = rk4(z, v, u, c, h / sub)
+            z, v = rk4(z, v, u, c, h / sub, accel)
         return z, v
     return step
 
 
-def rk4(z, v, u, c, h):
-    f = lambda z, v: S.accel_pitch(z, v, u, **c)
+def rk4(z, v, u, c, h, accel=None):
+    f = lambda z, v: (accel or S.accel_pitch)(z, v, u, **c)
     a1 = f(z, v)
     a2 = f(z + h / 2 * v, v + h / 2 * a1)
     a3 = f(z + h / 2 * (v + h / 2 * a1), v + h / 2 * a2)
@@ -336,8 +437,9 @@ def job_bigstep(train, model, stride, seed):
     Id = I.identify(1, train)
     P = Id['oe_pitch']
     h = DT * stride
-    if model == 'PINC (output-error constants)':
-        net = train_pinc([I.ptab(p) for p in I.train_tables(1, train)], S.accel_pitch, P, seed=seed, stride=stride)
+    if model in ('PINC (output-error constants)', 'FNN'):
+        net = train_pinc([I.ptab(p) for p in I.train_tables(1, train)], S.accel_pitch, P, seed=seed, stride=stride,
+                         w_phys=0.0 if model == 'FNN' else 1.0)
         steps = {model: net_k(net, h)}
     else:
         steps = {'solver, one RK4 step per model step': solver_k(P, h, 1),
@@ -355,6 +457,41 @@ def job_bigstep(train, model, stride, seed):
             rows.append(dict(model=name, setup='direct (logged M in)', test=test, step_s=h, VAF_pitch=S.vaf(y, yh),
                              RMSE_pitch_deg=float(np.degrees(np.sqrt(np.mean((y - yh) ** 2)))),
                              ms_per_5s_rollout=1000 * secs / len(ws)))
+    return rows
+
+
+CART_TESTS = list(I.TESTS[2])
+
+
+def job_bigstep_cart(model, stride, seed):
+    # 2-DOF translation part x, measured pitch in (no loop), model step 0.02 / 0.04 / 0.10 s; trained on all mixed
+    Id = I.identify(2, 'all mixed')
+    C = Id['oe_cart']
+    h = DT * stride
+    if model in ('PINC (output-error constants)', 'FNN'):
+        net = train_pinc([I.ctab(p) for p in I.train_tables(2, 'all mixed')], S.accel_cart_torch, C, seed=seed, stride=stride,
+                         w_phys=0.0 if model == 'FNN' else 1.0)
+        steps = {model: net_k(net, h)}
+    else:
+        steps = {'solver, one RK4 step per model step': solver_k(C, h, 1, S.accel_cart),
+                 'solver, fine (4 RK4 sub-steps per 0.02 s)': solver_k(C, h, 4 * stride, S.accel_cart)}
+    rows = []
+    for name, step in steps.items():
+        for test in CART_TESTS:
+            ws = []
+            for w in I.wins(I.loop_tables(2, test)):
+                n = len(w) // stride
+                if n >= 3:
+                    ws.append(pd.DataFrame(dict(th=w.x.values[:n * stride:stride], q=w.vx.values[:n * stride:stride],
+                                                u=w.th.values[:n * stride].reshape(n, stride).mean(1))))
+            if not ws:
+                continue
+            t0 = time.perf_counter()
+            pred = free_run(ws, step)
+            secs = time.perf_counter() - t0
+            y, yh = np.concatenate([w.th.values for w in ws]), np.concatenate(pred)
+            rows.append(dict(model=name, setup='direct (measured pitch in)', test=test, step_s=h, VAF_x=S.vaf(y, yh),
+                             RMSE_x_cm=float(100 * np.sqrt(np.mean((y - yh) ** 2))), ms_per_5s_rollout=1000 * secs / len(ws)))
     return rows
 
 
@@ -453,7 +590,7 @@ def all_jobs():
     add = lambda **j: jobs.append(j)
     for dof in (1, 2):
         for tr in I.TRAIN[dof]:
-            for model in ['PINC (indirect constants)', 'PINC (output-error constants)']:
+            for model in ['PINC (indirect constants)', 'PINC (output-error constants)', 'PINC (learns its constants)']:
                 if dof == 1 and tr.startswith('open') and 'indirect' in model:
                     continue
                 for seed in SEEDS:
@@ -463,16 +600,39 @@ def all_jobs():
             if tr.startswith('open'):
                 continue
             for seed in SEEDS:
-                add(kind='ind_ipinn', dof=dof, train=tr, model='indirect inverse PINN', seed=seed, cost=50 if dof == 2 else 25)
+                add(kind='ind_ipinn', dof=dof, train=tr, model='indirect inverse PINN', seed=seed, cost=130 if dof == 2 else 60)
     for tr in SWEEP_SETS:
         for model, cost in [('PINC (indirect constants)', 25), ('inverse PINN', 25)]:
             for r in RATIOS:
                 for seed in SEEDS:
                     add(kind='weights', dof=2, train=tr, model=model, seed=seed, ratio=r, cost=cost)
     for tr in SWEEP_SETS:
+        for r in RATIOS:
+            for seed in SEEDS:
+                add(kind='weights', dof=2, train=tr, model='indirect inverse PINN', seed=seed, ratio=r, cost=100)
+    for n in (300, 75, 20, 8):
+        for model in ['PINC (indirect constants), wide collocation', 'PINC (indirect constants)', 'FNN']:
+            for seed in SEEDS:
+                add(kind='wide_sparse', dof=2, train='all mixed', model=model, seed=seed, ratio=n, cost=15)
+    for n, nz in [(300, 0.0), (75, 0.0), (20, 0.0), (8, 0.0), (None, 0.05), (None, 0.20)]:
+        for seed in SEEDS:
+            add(kind='ind_ipinn_few', dof=2, train='all mixed', model='indirect inverse PINN', seed=seed,
+                ratio=f'{n}|{nz}', cost=50)
+    for var in ('no spring', 'no delay'):                         # 1-DOF incomplete equation (closed-loop training set)
+        tr = 'steps + chirps + doublets'
+        add(kind='incomplete', dof=1, train=tr, model='solver (indirect constants)', seed=-1, variant=var, cost=5)
+        for model in ['PINC (indirect constants)', 'PINC (learns its constants)', 'inverse PINN']:
+            for seed in SEEDS:
+                add(kind='incomplete', dof=1, train=tr, model=model, seed=seed, variant=var, cost=12)
+    for st in STEPS:
+        add(kind='bigstep_cart', dof=2, train='all mixed', model='solver', seed=-1, stride=st, cost=3)
+        for model in ['PINC (output-error constants)', 'FNN']:
+            for seed in SEEDS:
+                add(kind='bigstep_cart', dof=2, train='all mixed', model=model, seed=seed, stride=st, cost=8)
+    for tr in SWEEP_SETS:
         for var in VARIANTS:
             add(kind='incomplete', dof=2, train=tr, model='solver (indirect constants)', seed=-1, variant=var, cost=15)
-            for model in ['PINC (indirect constants)', 'PINC (learns its constants)']:
+            for model in ['PINC (indirect constants)', 'PINC (learns its constants)', 'inverse PINN']:
                 for seed in SEEDS:
                     add(kind='incomplete', dof=2, train=tr, model=model, seed=seed, variant=var, cost=30)
     for tr in BIG_SETS:
@@ -480,6 +640,7 @@ def all_jobs():
             add(kind='bigstep', dof=1, train=tr, model='solver', seed=-1, stride=st, cost=5)
             for seed in SEEDS:
                 add(kind='bigstep', dof=1, train=tr, model='PINC (output-error constants)', seed=seed, stride=st, cost=8)
+                add(kind='bigstep', dof=1, train=tr, model='FNN', seed=seed, stride=st, cost=6)
     for dof, tr in DELAY_SETS:
         for seed in SEEDS:
             add(kind='delay_pinc', dof=dof, train=tr, model='PINC (learns its constants and the delay)', seed=seed, cost=25 if dof == 2 else 10)
@@ -498,10 +659,19 @@ def run_job(j):
             rows = job_wide(j['dof'], j['train'], j['model'], j['seed'])
         elif k == 'ind_ipinn':
             rows = job_ind_ipinn(j['dof'], j['train'], j['seed'])
+        elif k == 'weights' and j['model'] == 'indirect inverse PINN':
+            rows = job_weights_ind_ipinn(j['train'], j['ratio'], j['seed'])
         elif k == 'weights':
             rows = job_weights(j['train'], j['model'], j['ratio'], j['seed'])
+        elif k == 'wide_sparse':
+            rows = job_wide_sparse(j['model'], j['ratio'], j['seed'])
         elif k == 'incomplete':
-            rows = job_incomplete(j['train'], j['variant'], j['model'], j['seed'])
+            rows = job_incomplete(j['train'], j['variant'], j['model'], j['seed'], j['dof'])
+        elif k == 'ind_ipinn_few':
+            n, nz = j['ratio'].split('|')
+            rows = job_ind_ipinn_few(None if n == 'None' else int(n), float(nz), j['seed'])
+        elif k == 'bigstep_cart':
+            rows = job_bigstep_cart(j['model'], j['stride'], j['seed'])
         elif k == 'bigstep':
             rows = job_bigstep(j['train'], j['model'], j['stride'], j['seed'])
         else:
