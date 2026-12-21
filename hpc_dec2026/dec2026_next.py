@@ -47,7 +47,7 @@ BIG_SETS = ['steps + chirps + doublets', 'open loop only (impulses + doublet M i
 
 # ---------------------------------------------------------------- PINC training (copy of the main study's, with options)
 def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=1.0, n_phys=2000, learn=None,
-               limits=None, stride=1, n_pairs=None):
+               limits=None, stride=1, n_pairs=None, init=None):
     # limits: collocation box from the system limits (else training range + 20 %); stride: one model step = stride x 0.02 s
     # (input = M averaged over the step); learn = start values -> constants trained with the network
     torch.manual_seed(seed)
@@ -76,6 +76,8 @@ def train_pinc(tables, accel, constants, seed=0, epochs=EPOCHS, lr=1e-3, w_phys=
         high = np.array([limits['z'], limits['v'], limits['u'], limits['u']])
         low = -high
     net = S.StepNet(mean=A[:, :4].mean(0), std=A[:, :4].std(0) + 1e-6, change=d)
+    if init is not None:                                          # fine-tuning: start from an already trained network
+        net.load_state_dict(init.state_dict()); net.mean, net.std, net.change = init.mean, init.std, init.change
     hat = {}
     if learn:
         hat = {k: torch.nn.Parameter(torch.tensor(float(np.log(max(x, 1e-3)) if k in S.POSITIVE else x))) for k, x in learn.items()}
