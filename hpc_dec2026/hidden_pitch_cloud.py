@@ -13,6 +13,10 @@ import dec2026_fifth as F
 I, S, N = F.I, F.S, F.N
 KP, KC, DT, LIM = F.KP, F.KC, F.DT, F.LIMITS
 KEYS = KP + KC
+
+# translation with the thrust projected as on the board: x'' = -kbar sin(theta - thb) - cbar x' - friction (the main study uses theta itself)
+S.accel_cart = lambda z, v, u, kbar=0.0, cbar=0.0, Fc=0.0, thb=0.0: -cbar * v - kbar * np.sin(u - thb) - Fc * np.tanh(v / 0.01)
+S.accel_cart_torch = lambda z, v, u, kbar=0.0, cbar=0.0, Fc=0.0, thb=0.0: -cbar * v - kbar * torch.sin(u - thb) - Fc * torch.tanh(v / 0.01)
 KNOWN = dict(k=44.315, cd=0.0, mu=207.70, b=0.597, kbar=3.4387, cbar=0.3721, Fc=0.10287, thb=0.004125)   # indirect, all signals, all mixed
 CASES = {'all measured': ['th', 'q', 'x', 'vx'], 'x + gyro': ['q', 'x', 'vx'], 'x only': ['x', 'vx']}
 COLS = ['th', 'q', 'x', 'vx']

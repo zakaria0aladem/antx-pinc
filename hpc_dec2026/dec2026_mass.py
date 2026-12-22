@@ -25,7 +25,7 @@ import dec2026_next as N                          # reads 'test' / 'full' from a
 I, S = N.I, N.S
 KP, LIMITS = N.KP, N.LIMITS
 KF = KP + ('Fc',)
-SEEDS = list(range(2 if QUICK else 20))
+SEEDS = list(range(2 if QUICK else int(os.environ.get('NSEEDS', 20))))     # NSEEDS=5 now, 20 later: finished jobs are skipped
 FT_EPOCHS = 100 if QUICK else 2000
 POINTS = [300, 75, 20, 8]
 NEV = 30 if QUICK else 2000
