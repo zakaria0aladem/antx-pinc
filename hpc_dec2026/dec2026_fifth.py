@@ -5,7 +5,7 @@
 #   hidden       item 17: a state never given as data. 1-DOF: pitch rate hidden (angle only); 2-DOF: pitch and rate hidden
 #                (x and v only). Multi-step training (1 s / 2 s windows), the hidden start state is estimated per window.
 #                Solver (output error with estimated start), PINC (those constants), PINC learns, FNN
-#   large        item 10: large-angle flights (30 deg steps, 15/20 deg chirps). Train on the old flights (<= 10 deg) and
+#   large        item 10: large-angle flights (30 deg steps, 15/20 deg chirps). Train on the old flights (-27 to +20 deg) and
 #                predict the large ones; and train with the large flights included
 #   mass         item 13: 45 g battery taped on the drone. Constants with / without the mass; few-data adaptation of the
 #                baseline models (300/75/20 points of the mass flights), held-out test = second mass impulse (log 70)

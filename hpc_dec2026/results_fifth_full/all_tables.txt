@@ -1,0 +1,180 @@
+(16515, 78) 1146 0 {'fair_sparse': 400, 'hidden': 122, 'large': 322, 'mass': 301, 'mass_consts': 1}
+['train', 'id', 'kind', 'dof', 'seed', 'secs', 'model', 'setup', 'test', 'VAF_pitch', 'Fit_pitch', 'RMSE_pitch_deg', 'VAF_x', 'Fit_x', 'RMSE_x_cm', 'rmse_pitch_deg_0.1s', 'rmse_x_cm_0.1s', 'rmse_pitch_deg_0.5s', 'rmse_x_cm_0.5s', 'rmse_pitch_deg_1.0s', 'rmse_x_cm_1.0s', 'rmse_pitch_deg_2.0s', 'rmse_x_cm_2.0s', 'rmse_pitch_deg_5.0s', 'rmse_x_cm_5.0s', 'VAF_long_pitch', 'VAF_long_x', 'constants', 'meas_gain_dB_0.05Hz', 'meas_phase_deg_0.05Hz', 'meas_gain_dB_0.1Hz', 'meas_phase_deg_0.1Hz', 'meas_gain_dB_0.2Hz', 'meas_phase_deg_0.2Hz', 'meas_gain_dB_0.3Hz', 'meas_phase_deg_0.3Hz', 'meas_gain_dB_0.5Hz', 'meas_phase_deg_0.5Hz', 'meas_gain_dB_0.7Hz', 'meas_phase_deg_0.7Hz', 'meas_gain_dB_1Hz', 'meas_phase_deg_1Hz', 'model_gain_dB_0.05Hz', 'model_phase_deg_0.05Hz', 'model_gain_dB_0.1Hz', 'model_phase_deg_0.1Hz', 'model_gain_dB_0.2Hz', 'model_phase_deg_0.2Hz', 'model_gain_dB_0.3Hz', 'model_phase_deg_0.3Hz', 'model_gain_dB_0.5Hz', 'model_phase_deg_0.5Hz', 'model_gain_dB_0.7Hz', 'model_phase_deg_0.7Hz', 'model_gain_dB_1Hz', 'model_phase_deg_1Hz', 'meas_gain_dB_1.5Hz', 'meas_phase_deg_1.5Hz', 'meas_gain_dB_2Hz', 'meas_phase_deg_2Hz', 'meas_gain_dB_3Hz', 'meas_phase_deg_3Hz', 'meas_gain_dB_4Hz', 'meas_phase_deg_4Hz', 'model_gain_dB_1.5Hz', 'model_phase_deg_1.5Hz', 'model_gain_dB_2Hz', 'model_phase_deg_2Hz', 'model_gain_dB_3Hz', 'model_phase_deg_3Hz', 'model_gain_dB_4Hz', 'model_phase_deg_4Hz', 'n_pairs', 'n_adapt', 'c_k', 'c_cd', 'c_mu', 'c_b']
+n_pairs                                                  8.0    20.0   75.0   300.0
+model                                                                              
+FNN                                                         20     20     20     20
+PINC wide (indirect constants from the same few points)     20     20     20     20
+PINC wide (learns its constants)                            20     20     20     20
+solver (direct output error, few points)                    20     20     20     20
+solver (indirect, few points)                               20     20     20     20
+direct (logged M in) VAF_pitch
+                                                         mean                     std                   median                     min                  
+n_pairs                                                 8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0  8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0
+model                                                                                                                                                   
+FNN                                                       0.7   0.8   0.0   0.0   1.7   2.5   0.0   0.0    0.0   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+PINC wide (indirect constants from the same few points)   0.4   1.2   0.5   1.4   1.0   3.4   1.5   4.3    0.0   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+PINC wide (learns its constants)                          1.2   0.4   0.3   0.0   2.4   1.1   1.0   0.0    0.0   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+solver (direct output error, few points)                  2.7   5.3   6.9  10.7   3.3   4.9   4.5   4.5    1.9   5.3   6.4  10.5   0.0   0.0   0.6   2.7
+solver (indirect, few points)                             1.5   2.1   0.8   0.4   2.9   4.9   3.4   1.1    0.0   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+direct (logged M in) VAF_x
+                                                         mean                     std                   median                     min                  
+n_pairs                                                 8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0  8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0
+model                                                                                                                                                   
+FNN                                                      22.6  10.5   1.8   6.4  16.4  13.1   4.5  10.0   26.1   2.7   0.0   1.3   0.0   0.0   0.0   0.0
+PINC wide (indirect constants from the same few points)  16.5   8.9   8.7   7.2  16.1  15.2  11.8   8.8   11.2   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+PINC wide (learns its constants)                          8.3   7.6   7.8   2.4  14.3  12.4  13.7   5.1    0.0   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+solver (direct output error, few points)                 20.7  29.1  32.9  35.0  15.6   9.4   4.8   2.1   26.7  32.8  34.7  35.3   0.0   4.5  17.7  28.3
+solver (indirect, few points)                            10.1   7.8   9.5   8.5  15.0   8.6   7.0   7.0    0.0   7.7  10.5  10.0   0.0   0.0   0.0   0.0
+direct (logged M in) VAF_long_pitch
+                                                         mean                     std                   median                     min                  
+n_pairs                                                 8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0  8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0
+model                                                                                                                                                   
+FNN                                                       0.7   0.1   0.0   0.0   1.5   0.4   0.0   0.0    0.0   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+PINC wide (indirect constants from the same few points)   0.3   1.1   0.3   1.4   0.7   3.1   0.8   3.9    0.0   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+PINC wide (learns its constants)                          0.7   0.2   0.2   0.0   1.8   0.8   1.0   0.1    0.0   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+solver (direct output error, few points)                  2.6   3.9   5.1   8.2   3.8   4.4   4.3   4.1    0.7   2.5   5.0   9.1   0.0   0.0   0.0   0.4
+solver (indirect, few points)                             0.4   1.7   0.6   0.4   1.3   3.5   2.6   1.2    0.0   0.0   0.0   0.0   0.0   0.0   0.0   0.0
+in the loop (setpoint in) VAF_pitch
+                                                         mean                     std                   median                     min                  
+n_pairs                                                 8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0  8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0
+model                                                                                                                                                   
+FNN                                                       0.9   1.1   4.6  20.6   2.0   2.8   7.8  17.8    0.0   0.0   0.0  19.9   0.0   0.0   0.0   0.0
+PINC wide (indirect constants from the same few points)  35.4  44.4  76.6  88.2  29.5  29.7  14.0   2.7   37.1  42.5  80.9  88.8   0.0   0.0  38.5  80.9
+PINC wide (learns its constants)                         15.3  34.0  47.3  69.1  16.1  22.3  21.2  14.2   14.0  29.5  52.4  71.8   0.0   0.0   0.0  18.6
+solver (direct output error, few points)                 28.1  35.3  42.4  62.0  30.0  33.3  32.6  25.8   16.3  26.5  44.9  73.7   0.0   0.0   2.1   2.7
+solver (indirect, few points)                            63.1  84.5  91.0  92.5  27.1  12.8   2.1   0.7   74.3  89.4  91.9  92.8   7.0  38.1  86.1  90.3
+in the loop (setpoint in) VAF_x
+                                                         mean                     std                   median                     min                  
+n_pairs                                                 8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0  8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0
+model                                                                                                                                                   
+FNN                                                      23.4  18.7  22.3  46.9  14.4  16.8  21.0  23.5   25.2  21.8  27.9  50.3   0.0   0.0   0.0   0.0
+PINC wide (indirect constants from the same few points)  36.5  64.9  86.4  89.3  27.1  19.0   4.1   1.5   34.8  67.9  87.2  89.7   0.0  28.3  72.4  83.7
+PINC wide (learns its constants)                         32.7  60.5  81.7  88.5  31.4  22.9   9.3   1.2   31.4  67.1  85.7  88.8   0.0  14.3  52.2  85.3
+solver (direct output error, few points)                 50.4  65.6  65.1  75.9  23.9  21.8  21.6  15.9   48.5  74.1  76.4  83.2   0.0  32.5  31.4  35.3
+solver (indirect, few points)                            77.3  85.7  88.5  88.7  17.4   8.3   0.5   0.3   84.5  88.1  88.6  88.8  32.7  50.9  87.4  88.0
+in the loop (setpoint in) VAF_long_pitch
+                                                         mean                     std                   median                     min                  
+n_pairs                                                 8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0  8.0   20.0  75.0  300.0 8.0   20.0  75.0  300.0
+model                                                                                                                                                   
+FNN                                                       0.9   1.2   4.5  16.2   2.0   2.8   8.0  16.8    0.0   0.0   0.0  13.3   0.0   0.0   0.0   0.0
+PINC wide (indirect constants from the same few points)  30.1  40.0  75.0  87.6  29.4  30.6  15.4   3.1   25.5  36.3  79.9  88.6   0.0   0.0  37.2  80.3
+PINC wide (learns its constants)                         14.4  32.9  43.2  67.1  14.2  20.7  22.1  14.1   13.9  32.1  48.5  69.1   0.0   0.0   0.0  18.6
+solver (direct output error, few points)                 26.2  31.8  37.9  58.1  29.5  33.0  32.7  27.7   16.5  20.3  34.6  71.8   0.0   0.0   0.0   0.4
+solver (indirect, few points)                            60.1  83.0  90.4  92.1  26.3  14.3   2.2   0.8   72.0  87.7  91.4  92.4   6.7  30.0  85.7  89.8
+n_pairs                                                                                 8.0    20.0   75.0   300.0
+test                           model                                                                              
+validation attitude doublet    FNN                                                        3.0    3.0   14.0   34.0
+                               PINC wide (indirect constants from the same few points)   44.0   40.0   78.0   85.0
+                               PINC wide (learns its constants)                          35.0   54.0   65.0   80.0
+                               solver (direct output error, few points)                  41.0   47.0   46.0   62.0
+                               solver (indirect, few points)                             70.0   81.0   84.0   86.0
+validation long position chirp FNN                                                        0.0    0.0    0.0   21.0
+                               PINC wide (indirect constants from the same few points)   36.0   53.0   82.0   93.0
+                               PINC wide (learns its constants)                           8.0   32.0   48.0   77.0
+                               solver (direct output error, few points)                  25.0   29.0   42.0   65.0
+                               solver (indirect, few points)                             66.0   89.0   97.0   97.0
+validation position steps      FNN                                                        0.0    0.0    0.0    7.0
+                               PINC wide (indirect constants from the same few points)   26.0   39.0   70.0   86.0
+                               PINC wide (learns its constants)                           3.0   16.0   29.0   50.0
+                               solver (direct output error, few points)                  18.0   30.0   40.0   59.0
+                               solver (indirect, few points)                             53.0   83.0   92.0   94.0
+8.0 PINCind>solver ind 2 | PINCind>solver dir 13 | PINClearn>solver dir 6 | PINClearn>solver ind 0 mean diff -27.8
+20.0 PINCind>solver ind 0 | PINCind>solver dir 10 | PINClearn>solver dir 12 | PINClearn>solver ind 0 mean diff -40.2
+75.0 PINCind>solver ind 1 | PINCind>solver dir 15 | PINClearn>solver dir 10 | PINClearn>solver ind 0 mean diff -14.4
+300.0 PINCind>solver ind 0 | PINCind>solver dir 20 | PINClearn>solver dir 11 | PINClearn>solver ind 0 mean diff -4.4
+===== hidden 1 direct (logged M in) <StringArray>
+['steps + chirps + doublets']
+Length: 1, dtype: str
+steps + chirps + doublets VAF_pitch
+                                              chirps  doublets: closed-loop   doublets: open-loop M   impulses (motors off)  large: 15 deg chirp  large: 20 deg chirp  large: 30 deg steps  mass: chirp  mass: impulse  mass: impulse repeat (  mass: steps  no mass: chirp  no mass: impulse  no mass: steps  steps  validation impulses  validation long chirp  validation step + chir  validation steps
+model                                                                                                                                                                                                                                                                                                                                                                                                     
+FNN                                             48.0                     0.0                     1.0                   18.0                 12.0                  6.0                 10.0         48.0            3.0                    20.0          2.0            45.0              68.0            26.0   31.0                  5.0                   48.0                     0.0              40.0
+PINC (learns its constants)                     10.0                     0.0                     0.0                    9.0                  7.0                  7.0                 29.0          5.0            2.0                     8.0         25.0             6.0              21.0            38.0   63.0                  9.0                    1.0                     0.0              34.0
+PINC (output-error constants)                    5.0                     0.0                     1.0                   17.0                  6.0                  5.0                 26.0          2.0            1.0                    13.0         27.0             2.0              29.0            35.0   59.0                 18.0                    1.0                     0.0              29.0
+solver (output error, start state estimated)    42.0                     0.0                     0.0                   46.0                 56.0                 55.0                 85.0          8.0            0.0                    34.0         28.0             9.0              75.0            80.0   86.0                 30.0                   52.0                     0.0              86.0
+                                              mean                    std                
+g                                            large train type   val large train type  val
+model                                                                                    
+FNN                                            9.3       25.9  23.2  11.9        7.1  7.4
+PINC (learns its constants)                   14.2       15.6  11.2   9.6        4.5  8.0
+PINC (output-error constants)                 12.2       15.9  12.0   8.6        4.6  8.2
+solver (output error, start state estimated)  65.0       34.0  41.9   NaN        NaN  NaN
+===== hidden 1 in the loop (setpoint in) <StringArray>
+['steps + chirps + doublets']
+Length: 1, dtype: str
+steps + chirps + doublets VAF_pitch
+                                              chirps  doublets: closed-loop   large: 15 deg chirp  large: 20 deg chirp  large: 30 deg steps  mass: chirp  mass: steps  no mass: chirp  no mass: steps  steps  validation long chirp  validation step + chir  validation steps
+model                                                                                                                                                                                                                                                                        
+FNN                                             62.0                     0.0                 73.0                 72.0                 71.0         47.0         73.0            34.0            74.0   74.0                   51.0                    29.0              74.0
+PINC (learns its constants)                     21.0                     0.0                 20.0                 13.0                 42.0         37.0         45.0            33.0            45.0   53.0                   22.0                    31.0              52.0
+PINC (output-error constants)                   55.0                     0.0                 51.0                 44.0                 68.0         63.0         69.0            61.0            68.0   75.0                   53.0                    64.0              78.0
+solver (output error, start state estimated)    97.0                     0.0                100.0                100.0                100.0         98.0        100.0            92.0           100.0  100.0                   96.0                    96.0             100.0
+                                              mean                    std                 
+g                                            large train type   val large train type   val
+model                                                                                     
+FNN                                           72.1       52.1  51.4  42.0       29.9  30.6
+PINC (learns its constants)                   24.7       33.4  35.0  28.0       26.5  30.9
+PINC (output-error constants)                 54.3       56.1  65.0  35.4       26.5  28.7
+solver (output error, start state estimated)  99.9       83.9  97.3   NaN        NaN   NaN
+===== hidden 2 direct (logged M in) <StringArray>
+['all mixed']
+Length: 1, dtype: str
+all mixed VAF_pitch
+                                              attitude doublets  position chirp  position steps  validation attitude do  validation long positi  validation position st  velocity doublets
+model                                                                                                                                                                                     
+FNN                                                         0.0             0.0             0.0                     2.0                     0.0                     0.0                0.0
+PINC (learns its constants)                                 0.0             0.0             0.0                     0.0                     0.0                     0.0                0.0
+PINC (output-error constants)                               0.0             0.0             0.0                     0.0                     0.0                     0.0                0.0
+solver (output error, start state estimated)                0.0             0.0             0.0                     0.0                     0.0                     4.0                0.0
+                                                   mean             std     
+g                                            train type  val train type  val
+model                                                                       
+FNN                                                 0.2  0.7        0.6  1.1
+PINC (learns its constants)                         0.0  0.0        0.0  0.0
+PINC (output-error constants)                       0.0  0.0        0.0  0.0
+solver (output error, start state estimated)        0.0  1.2        NaN  NaN
+all mixed VAF_x
+                                              attitude doublets  position chirp  position steps  validation attitude do  validation long positi  validation position st  velocity doublets
+model                                                                                                                                                                                     
+FNN                                                         8.0             0.0            39.0                    19.0                     0.0                    26.0               13.0
+PINC (learns its constants)                                 4.0             0.0             5.0                     1.0                     0.0                     5.0                4.0
+PINC (output-error constants)                              14.0             0.0            16.0                     2.0                     0.0                    18.0                9.0
+solver (output error, start state estimated)               10.0             0.0             0.0                    23.0                     0.0                     3.0               58.0
+                                                   mean              std      
+g                                            train type   val train type   val
+model                                                                         
+FNN                                                14.9  15.0       16.8  16.4
+PINC (learns its constants)                         3.3   2.1        8.3   5.5
+PINC (output-error constants)                       9.7   6.5       14.0  10.0
+solver (output error, start state estimated)       16.8   8.5        NaN   NaN
+===== hidden 2 in the loop (setpoint in) <StringArray>
+['all mixed']
+Length: 1, dtype: str
+all mixed VAF_pitch
+                                              attitude doublets  position chirp  position steps  validation attitude do  validation long positi  validation position st  velocity doublets
+model                                                                                                                                                                                     
+FNN                                                         0.0             0.0             0.0                     0.0                     0.0                     0.0                0.0
+PINC (learns its constants)                                 0.0             0.0             0.0                     4.0                     0.0                     0.0                0.0
+PINC (output-error constants)                               0.0             0.0             0.0                     0.0                     0.0                     0.0                0.0
+solver (output error, start state estimated)                0.0             0.0             0.0                    12.0                     0.0                     0.0                0.0
+                                                   mean             std     
+g                                            train type  val train type  val
+model                                                                       
+FNN                                                 0.0  0.0        0.0  0.0
+PINC (learns its constants)                         0.0  1.2        0.0  5.4
+PINC (output-error constants)                       0.0  0.0        0.0  0.0
+solver (output error, start state estimated)        0.0  4.1        NaN  NaN
+all mixed VAF_x
+                                              attitude doublets  position chirp  position steps  validation attitude do  validation long positi  validation position st  velocity doublets
+model                                                                                                                                                                                     
+FNN                                                         0.0             0.0             0.0                     0.0                     0.0                     0.0                0.0
+PINC (learns its constants)                                 1.0             0.0             3.0                     4.0                     0.0                     4.0                1.0
+PINC (output-error constants)                               7.0             0.0             7.0                     5.0                     0.0                    12.0                6.0
+solver (output error, start state estimated)               86.0            68.0            96.0                    42.0                    56.0                    95.0               94.0
+                                                   mean              std     
+g                                            train type   val train type  val
+model                                                                        
+FNN                                                 0.0   0.0        0.0  0.0
+PINC (learns its constants)                         1.4   2.6        4.2  5.7
+PINC (output-error constants)                       5.1   5.7       10.8  8.8
+solver (output error, start state estimated)       86.1  64.3        NaN  NaN
