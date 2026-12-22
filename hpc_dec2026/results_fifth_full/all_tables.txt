@@ -178,3 +178,141 @@ FNN                                                 0.0   0.0        0.0  0.0
 PINC (learns its constants)                         1.4   2.6        4.2  5.7
 PINC (output-error constants)                       5.1   5.7       10.8  8.8
 solver (output error, start state estimated)       86.1  64.3        NaN  NaN
+all mixed [2] FNN {'k': (np.float64(2.75), np.float64(0.0)), 'cd': (np.float64(1.16), np.float64(0.0)), 'mu': (np.float64(18.7), np.float64(0.0)), 'b': (np.float64(0.01), np.float64(0.0)), 'kbar': (np.float64(1.37), np.float64(0.0)), 'cbar': (np.float64(0.0), np.float64(0.0)), 'Fc': (np.float64(0.14), np.float64(0.0)), 'thb': (np.float64(0.08), np.float64(0.0))}
+all mixed [2] PINC (learns its constants) {'k': (np.float64(7.89), np.float64(1.44)), 'cd': (np.float64(0.72), np.float64(0.44)), 'mu': (np.float64(75.38), np.float64(6.61)), 'b': (np.float64(-0.11), np.float64(0.46)), 'kbar': (np.float64(2.31), np.float64(0.4)), 'cbar': (np.float64(0.83), np.float64(0.34)), 'Fc': (np.float64(0.08), np.float64(0.03)), 'thb': (np.float64(-0.0), np.float64(0.29))}
+all mixed [2] PINC (output-error constants) {'k': (np.float64(2.75), np.float64(0.0)), 'cd': (np.float64(1.16), np.float64(0.0)), 'mu': (np.float64(18.7), np.float64(0.0)), 'b': (np.float64(0.01), np.float64(0.0)), 'kbar': (np.float64(1.37), np.float64(0.0)), 'cbar': (np.float64(0.0), np.float64(0.0)), 'Fc': (np.float64(0.14), np.float64(0.0)), 'thb': (np.float64(0.08), np.float64(0.0))}
+all mixed [2] solver (output error, start state estimated) {'k': (np.float64(2.75), np.float64(nan)), 'cd': (np.float64(1.16), np.float64(nan)), 'mu': (np.float64(18.7), np.float64(nan)), 'b': (np.float64(0.01), np.float64(nan)), 'kbar': (np.float64(1.37), np.float64(nan)), 'cbar': (np.float64(0.0), np.float64(nan)), 'Fc': (np.float64(0.14), np.float64(nan)), 'thb': (np.float64(0.08), np.float64(nan))}
+steps + chirps + doublets [1] FNN {'k': (np.float64(14.81), np.float64(0.0)), 'cd': (np.float64(3.11), np.float64(0.0)), 'mu': (np.float64(140.36), np.float64(0.0)), 'b': (np.float64(0.41), np.float64(0.0))}
+steps + chirps + doublets [1] PINC (learns its constants) {'k': (np.float64(8.91), np.float64(0.47)), 'cd': (np.float64(0.81), np.float64(0.01)), 'mu': (np.float64(85.08), np.float64(2.74)), 'b': (np.float64(0.19), np.float64(0.26))}
+steps + chirps + doublets [1] PINC (output-error constants) {'k': (np.float64(14.81), np.float64(0.0)), 'cd': (np.float64(3.11), np.float64(0.0)), 'mu': (np.float64(140.36), np.float64(0.0)), 'b': (np.float64(0.41), np.float64(0.0))}
+steps + chirps + doublets [1] solver (output error, start state estimated) {'k': (np.float64(14.81), np.float64(nan)), 'cd': (np.float64(3.11), np.float64(nan)), 'mu': (np.float64(140.36), np.float64(nan)), 'b': (np.float64(0.41), np.float64(nan))}
+===== large 1 direct (logged M in) <StringArray>
+['steps + chirps + doublets', 'old + large (30 deg steps, 15 deg chirp)']
+Length: 2, dtype: str
+old + large (30 deg steps, 15 deg chirp) VAF_pitch
+                                                 large: 15 deg chirp  large: 20 deg chirp  large: 30 deg steps  validation impulses  validation long chirp  validation step + chir  validation steps
+model                                                                                                                                                                                               
+FNN                                                             73.0                 69.0                 74.0                  0.0                    3.0                     0.0              78.0
+PINC (indirect constants)                                       80.0                 82.0                 91.0                  0.0                    0.0                     0.0              85.0
+PINC (indirect constants), wide collocation                     80.0                 84.0                 90.0                  0.0                    0.0                     0.0              83.0
+PINC (inverse-PINN constants)                                   80.0                 83.0                 84.0                  0.0                    3.0                     0.0              73.0
+PINC (learns its constants)                                     82.0                 84.0                 89.0                  0.0                    1.0                     0.0              84.0
+PINC (learns its constants), wide collocation                   83.0                 85.0                 89.0                  0.0                    1.0                     0.0              82.0
+PINC (output-error constants)                                   84.0                 85.0                 86.0                  0.0                   14.0                     0.0              80.0
+PINC (output-error constants), wide collocation                 84.0                 84.0                 86.0                  0.0                   18.0                     0.0              79.0
+solver (indirect constants)                                     69.0                 82.0                 90.0                  0.0                    0.0                     0.0              70.0
+solver (inverse-PINN constants)                                 36.0                 39.0                 88.0                  0.0                    3.0                     0.0              80.0
+solver (output-error constants)                                 58.0                 58.0                 89.0                  1.0                   46.0                     0.0              88.0
+                                                 mean         std     
+g                                               large   val large  val
+model                                                                 
+FNN                                              72.2  20.3   9.4  4.6
+PINC (indirect constants)                        84.3  21.2   1.5  0.6
+PINC (indirect constants), wide collocation      84.8  20.7   1.0  0.9
+PINC (inverse-PINN constants)                    82.2  19.1   3.7  3.3
+PINC (learns its constants)                      84.9  21.2   1.2  0.8
+PINC (learns its constants), wide collocation    85.5  20.7   0.9  0.8
+PINC (output-error constants)                    85.0  23.5   1.0  2.4
+PINC (output-error constants), wide collocation  84.8  24.3   0.9  2.0
+solver (indirect constants)                      80.3  17.6   NaN  NaN
+solver (inverse-PINN constants)                  54.4  21.0  20.4  3.2
+solver (output-error constants)                  68.1  33.8   NaN  NaN
+steps + chirps + doublets VAF_pitch
+                                                 large: 15 deg chirp  large: 20 deg chirp  large: 30 deg steps  validation impulses  validation long chirp  validation step + chir  validation steps
+model                                                                                                                                                                                               
+FNN                                                             41.0                 38.0                 49.0                  0.0                    7.0                     0.0              82.0
+PINC (indirect constants)                                       77.0                 77.0                 83.0                  0.0                    5.0                     0.0              84.0
+PINC (indirect constants), wide collocation                     75.0                 77.0                 84.0                  0.0                    3.0                     0.0              82.0
+PINC (inverse-PINN constants)                                   74.0                 74.0                 75.0                  0.0                    9.0                     0.0              74.0
+PINC (learns its constants)                                     71.0                 71.0                 80.0                  0.0                   24.0                     0.0              83.0
+PINC (learns its constants), wide collocation                   69.0                 72.0                 82.0                  0.0                    9.0                     0.0              82.0
+PINC (output-error constants)                                   75.0                 73.0                 74.0                  0.0                   34.0                     0.0              72.0
+PINC (output-error constants), wide collocation                 69.0                 69.0                 76.0                  6.0                   31.0                     0.0              75.0
+solver (indirect constants)                                     68.0                 73.0                 94.0                  0.0                    0.0                     0.0              87.0
+solver (inverse-PINN constants)                                 16.0                 17.0                 76.0                  3.0                    2.0                     0.0              77.0
+solver (output-error constants)                                 35.0                 34.0                 74.0                 71.0                   59.0                     0.0              77.0
+                                                 mean         std     
+g                                               large   val large  val
+model                                                                 
+FNN                                              42.5  22.2  15.5  3.6
+PINC (indirect constants)                        78.9  22.3   2.2  1.8
+PINC (indirect constants), wide collocation      78.5  21.3   2.0  2.0
+PINC (inverse-PINN constants)                    74.3  20.6   2.7  3.2
+PINC (learns its constants)                      74.2  26.8   1.9  3.6
+PINC (learns its constants), wide collocation    74.6  22.7   2.1  2.9
+PINC (output-error constants)                    74.0  26.6   2.4  3.5
+PINC (output-error constants), wide collocation  71.3  27.9   3.0  5.0
+solver (indirect constants)                      78.1  21.9   NaN  NaN
+solver (inverse-PINN constants)                  36.1  20.6  13.5  3.2
+solver (output-error constants)                  47.6  51.5   NaN  NaN
+===== large 1 in the loop (setpoint in) <StringArray>
+['steps + chirps + doublets', 'old + large (30 deg steps, 15 deg chirp)']
+Length: 2, dtype: str
+old + large (30 deg steps, 15 deg chirp) VAF_pitch
+                                                 large: 15 deg chirp  large: 20 deg chirp  large: 30 deg steps  validation long chirp  validation step + chir  validation steps
+model                                                                                                                                                                          
+FNN                                                            100.0                100.0                100.0                   97.0                    97.0             100.0
+PINC (indirect constants)                                      100.0                100.0                100.0                   97.0                    98.0             100.0
+PINC (indirect constants), wide collocation                    100.0                100.0                100.0                   97.0                    98.0             100.0
+PINC (inverse-PINN constants)                                  100.0                100.0                100.0                   98.0                    98.0             100.0
+PINC (learns its constants)                                    100.0                100.0                100.0                   98.0                    98.0             100.0
+PINC (learns its constants), wide collocation                  100.0                100.0                100.0                   98.0                    98.0             100.0
+PINC (output-error constants)                                  100.0                100.0                100.0                   99.0                    98.0             100.0
+PINC (output-error constants), wide collocation                100.0                100.0                100.0                   99.0                    98.0             100.0
+solver (indirect constants)                                    100.0                100.0                100.0                   97.0                    98.0             100.0
+solver (inverse-PINN constants)                                 97.0                 98.0                100.0                   83.0                    88.0             100.0
+solver (output-error constants)                                100.0                100.0                100.0                   97.0                    97.0             100.0
+                                                  mean         std     
+g                                                large   val large  val
+model                                                                  
+FNN                                              100.0  97.8   0.0  0.8
+PINC (indirect constants)                        100.0  98.1   0.0  0.1
+PINC (indirect constants), wide collocation      100.0  98.1   0.0  0.1
+PINC (inverse-PINN constants)                     99.9  98.8   0.0  0.3
+PINC (learns its constants)                      100.0  98.7   0.0  0.2
+PINC (learns its constants), wide collocation    100.0  98.6   0.0  0.4
+PINC (output-error constants)                    100.0  98.9   0.0  0.1
+PINC (output-error constants), wide collocation  100.0  98.8   0.0  0.1
+solver (indirect constants)                      100.0  98.2   NaN  NaN
+solver (inverse-PINN constants)                   98.1  90.1   5.1  9.6
+solver (output-error constants)                   99.9  97.7   NaN  NaN
+steps + chirps + doublets VAF_pitch
+                                                 large: 15 deg chirp  large: 20 deg chirp  large: 30 deg steps  validation long chirp  validation step + chir  validation steps
+model                                                                                                                                                                          
+FNN                                                            100.0                100.0                 99.0                   98.0                    97.0             100.0
+PINC (indirect constants)                                      100.0                100.0                100.0                   98.0                    98.0             100.0
+PINC (indirect constants), wide collocation                    100.0                100.0                100.0                   97.0                    98.0             100.0
+PINC (inverse-PINN constants)                                  100.0                100.0                100.0                   97.0                    98.0             100.0
+PINC (learns its constants)                                    100.0                100.0                100.0                   98.0                    98.0             100.0
+PINC (learns its constants), wide collocation                  100.0                100.0                100.0                   97.0                    98.0             100.0
+PINC (output-error constants)                                  100.0                100.0                100.0                   99.0                    98.0             100.0
+PINC (output-error constants), wide collocation                100.0                100.0                100.0                   99.0                    98.0             100.0
+solver (indirect constants)                                    100.0                100.0                100.0                   97.0                    98.0             100.0
+solver (inverse-PINN constants)                                 95.0                 95.0                 99.0                   59.0                    72.0              99.0
+solver (output-error constants)                                 99.0                100.0                100.0                   94.0                    95.0             100.0
+                                                  mean         std     
+g                                                large   val large  val
+model                                                                  
+FNN                                               99.7  98.1   0.1  0.4
+PINC (indirect constants)                         99.9  98.3   0.0  0.1
+PINC (indirect constants), wide collocation       99.9  98.3   0.0  0.2
+PINC (inverse-PINN constants)                     99.8  98.1   0.1  0.5
+PINC (learns its constants)                       99.9  98.5   0.0  0.2
+PINC (learns its constants), wide collocation     99.9  98.4   0.0  0.4
+PINC (output-error constants)                     99.9  99.0   0.0  0.1
+PINC (output-error constants), wide collocation   99.9  98.9   0.0  0.1
+solver (indirect constants)                      100.0  98.3   NaN  NaN
+solver (inverse-PINN constants)                   96.3  76.7   3.8  6.0
+solver (output-error constants)                   99.6  96.2   NaN  NaN
+old + large (30 deg steps, 15  [1] PINC (inverse-PINN constants) {'k': (np.float64(7.87), np.float64(1.99)), 'cd': (np.float64(4.32), np.float64(3.17)), 'mu': (np.float64(114.91), np.float64(28.67)), 'b': (np.float64(-0.03), np.float64(0.03))}
+old + large (30 deg steps, 15  [1] PINC (learns its constants) {'k': (np.float64(12.62), np.float64(0.42)), 'cd': (np.float64(0.85), np.float64(0.21)), 'mu': (np.float64(125.49), np.float64(1.19)), 'b': (np.float64(0.29), np.float64(0.15))}
+old + large (30 deg steps, 15  [1] PINC (learns its constants), wide collocation {'k': (np.float64(11.63), np.float64(0.41)), 'cd': (np.float64(0.85), np.float64(0.33)), 'mu': (np.float64(126.62), np.float64(4.74)), 'b': (np.float64(0.28), np.float64(0.14))}
+old + large (30 deg steps, 15  [1] solver (indirect constants) {'k': (np.float64(12.65), np.float64(nan)), 'cd': (np.float64(0.86), np.float64(nan)), 'mu': (np.float64(199.4), np.float64(nan)), 'b': (np.float64(-0.11), np.float64(nan))}
+old + large (30 deg steps, 15  [1] solver (inverse-PINN constants) {'k': (np.float64(7.87), np.float64(1.99)), 'cd': (np.float64(4.32), np.float64(3.17)), 'mu': (np.float64(114.91), np.float64(28.67)), 'b': (np.float64(-0.03), np.float64(0.03))}
+old + large (30 deg steps, 15  [1] solver (output-error constants) {'k': (np.float64(13.66), np.float64(nan)), 'cd': (np.float64(3.01), np.float64(nan)), 'mu': (np.float64(144.7), np.float64(nan)), 'b': (np.float64(0.12), np.float64(nan))}
+steps + chirps + doublets [1] PINC (inverse-PINN constants) {'k': (np.float64(6.74), np.float64(1.3)), 'cd': (np.float64(6.49), np.float64(3.29)), 'mu': (np.float64(74.33), np.float64(14.72)), 'b': (np.float64(0.23), np.float64(0.06))}
+steps + chirps + doublets [1] PINC (learns its constants) {'k': (np.float64(15.83), np.float64(1.1)), 'cd': (np.float64(0.93), np.float64(0.22)), 'mu': (np.float64(124.4), np.float64(0.98)), 'b': (np.float64(0.24), np.float64(0.17))}
+steps + chirps + doublets [1] PINC (learns its constants), wide collocation {'k': (np.float64(12.14), np.float64(0.64)), 'cd': (np.float64(0.89), np.float64(0.44)), 'mu': (np.float64(117.27), np.float64(5.88)), 'b': (np.float64(0.25), np.float64(0.2))}
+steps + chirps + doublets [1] solver (indirect constants) {'k': (np.float64(15.15), np.float64(nan)), 'cd': (np.float64(1.63), np.float64(nan)), 'mu': (np.float64(200.45), np.float64(nan)), 'b': (np.float64(0.2), np.float64(nan))}
+steps + chirps + doublets [1] solver (inverse-PINN constants) {'k': (np.float64(6.74), np.float64(1.3)), 'cd': (np.float64(6.49), np.float64(3.29)), 'mu': (np.float64(74.33), np.float64(14.72)), 'b': (np.float64(0.23), np.float64(0.06))}
+steps + chirps + doublets [1] solver (output-error constants) {'k': (np.float64(17.67), np.float64(nan)), 'cd': (np.float64(5.54), np.float64(nan)), 'mu': (np.float64(133.87), np.float64(nan)), 'b': (np.float64(0.16), np.float64(nan))}

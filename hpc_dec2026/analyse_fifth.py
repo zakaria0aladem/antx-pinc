@@ -1,6 +1,6 @@
 # Tables of the fifth study (items 16, 17, 10). The mass rows are left out: they were trained on flights with a bad mass position (use dec2026_mass.py).
 # Run: python analyse_fifth.py <dec2026_fifth_results.csv> > results_fifth_full/all_tables.txt
-import sys
+import json, sys
 import pandas as pd,numpy as np
 pd.set_option('display.width',250,'display.max_rows',500,'display.max_columns',40,'display.max_colwidth',70)
 t=pd.read_csv(sys.argv[1],low_memory=False)
