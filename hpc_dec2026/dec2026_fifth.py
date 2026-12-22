@@ -226,7 +226,7 @@ def train_hidden(dof, ws, P, C, seed, w_phys=1.0, learn=False, epochs=H_EPOCHS, 
                 out.append(s[:, 2:4])
             pred = torch.stack(out, 1)
         data = (((pred - Yt) / sc) ** 2).mean()
-        physics = torch.tensor(0.0)
+        physics = start = torch.tensor(0.0)
         if w_phys > 0:
             c = now()
             dt = torch.tensor(rng.uniform(0, DT, n_phys), dtype=torch.float32).view(-1, 1).requires_grad_(True)
@@ -237,6 +237,8 @@ def train_hidden(dof, ws, P, C, seed, w_phys=1.0, learn=False, epochs=H_EPOCHS, 
                 z, v = net(z0, v0, uu[:, :1], uu[:, 1:], dt)
                 dz, dv = S.derivative(z, dt), S.derivative(v, dt)
                 physics = (((dz - v) * DT / net.change[0]) ** 2).mean() + (((dv - S.accel_pitch(z, v, uu[:, :1], **{k: c[k] for k in KP})) * DT / net.change[1]) ** 2).mean()
+                z, v = net(z0, v0, uu[:, :1], uu[:, 1:], torch.zeros_like(dt))      # start loss (missing in the run of 2026-12-22)
+                start = (((z - z0) / net.change[0]) ** 2).mean() + (((v - v0) / net.change[1]) ** 2).mean()
             else:
                 box = [lp['z'], lp['v'], lc['z'], lc['v']]
                 s0 = torch.tensor(np.column_stack([rng.uniform(-b, b, n_phys) for b in box]), dtype=torch.float32)
@@ -244,7 +246,8 @@ def train_hidden(dof, ws, P, C, seed, w_phys=1.0, learn=False, epochs=H_EPOCHS, 
                 ds = torch.cat([S.derivative(s[:, j:j + 1], dt) for j in range(4)], 1)
                 th, q, x, v, aq, av = S.accel_chain(s, uu[:, 0], {k: c[k] for k in KP}, {k: c[k] for k in KC}, torch)
                 physics = (((ds - torch.stack([q, aq, v, av], 1)) * DT / net.change) ** 2).mean()
-        (data + w_phys * physics).backward()
+                start = (((net(s0, uu[:, :1], uu[:, 1:], torch.zeros_like(dt)) - s0) / net.change) ** 2).mean()
+        (data + start + w_phys * physics).backward()
         torch.nn.utils.clip_grad_norm_(list(net.parameters()) + [hidden0], 10.0)
         opt.step()
         sched.step()
