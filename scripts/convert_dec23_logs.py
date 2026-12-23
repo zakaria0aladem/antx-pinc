@@ -14,7 +14,8 @@ LOGS = {
     'W_stepstair':      ('log_78_2026-12-23_W_stepstair.ulg', 2, None, None, []),
     'W_veldoublet_005': ('log_79_2026-12-23_W_veldoublet_005.ulg', 2, None, None, []),
     'W_posramp_slow':   ('log_80_2026-12-23_W_posramp_slow.ulg', 2, None, None, []),
-    'W_posramp_vslow':  ('log_81_2026-12-23_W_posramp_vslow_cut72s.ulg', 2, None, 72.0, []),   # log ends in flight, corrupt tail
+    'W_posramp_vslow':  ('log_82_2026-12-23_W_posramp_vslow.ulg', 2, None, None, []),        # refly of log 81 (damaged file, not used)
+    'W_veldoublet_010': ('log_83_2026-12-23_W_veldoublet_010.ulg', 2, None, None, []),
 }
 PARAMS = ['IMU_GYRO_CUTOFF', 'IMU_ACCEL_CUTOFF', 'IMU_DGYRO_CUTOFF', 'FC_CUSTOM_CTRL', 'FC_M_MAX', 'FC_FZ_MAX',
           'MC_PITCH_P', 'MC_PITCHRATE_P', 'MC_PITCHRATE_I', 'MC_PITCHRATE_D', 'MPC_XY_P', 'MPC_XY_VEL_P_ACC',

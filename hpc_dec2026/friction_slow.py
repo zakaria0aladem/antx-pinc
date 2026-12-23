@@ -1,4 +1,4 @@
-# Idea 12: slow-speed friction from the Dec 23 2-DOF flights (staircase of 2 cm steps, slow and very slow position ramps, 0.05 m/s doublets)
+# Idea 12: slow-speed friction from the Dec 23 2-DOF flights (staircase of 2 cm steps, slow and very slow position ramps, 0.05 and 0.10 m/s doublets)
 # Run:  python friction_slow.py <raw csv 12-23>   (output of scripts/convert_dec23_logs.py)
 # 1. is the stop-and-go motion in the raw laser too, or only in the onboard x estimate
 # 2. friction acceleration against speed:  F(v) = -(v' + kbar (theta - th_b)),  v and v' from the laser itself
@@ -10,7 +10,7 @@ from multiprocessing import Pool
 from scipy.optimize import least_squares
 RAW = sys.argv[1]
 N = {'W_stepstair': 'staircase, 2 cm steps', 'W_veldoublet_005': 'velocity doublets, 0.05 m/s', 'W_posramp_slow': 'position ramp, 0.025 m/s',
-     }                                         # W_posramp_vslow (log 81) left out: the uploaded file is damaged
+     'W_posramp_vslow': 'position ramp, 0.0125 m/s', 'W_veldoublet_010': 'velocity doublets, 0.10 m/s'}
 KBAR, CBAR, FC = 3.4387, 0.3721, 0.10287       # all mixed, earlier fast flights
 DT = 0.004
 
