@@ -1,0 +1,270 @@
+{
+ "laser": {
+  "staircase, 2 cm steps": {
+   "speed_corr": 0.8176480819590103,
+   "rms_speed_diff_mm_s": 6.916563006471718,
+   "still_pct_laser": 38.954468802698145,
+   "still_pct_onboard": 36.930860033726816,
+   "rms_speed_mm_s": 11.14978460338411
+  },
+  "velocity doublets, 0.05 m/s": {
+   "speed_corr": 0.9951316031508652,
+   "rms_speed_diff_mm_s": 3.2475406724798006,
+   "still_pct_laser": 35.317460317460316,
+   "still_pct_onboard": 36.11111111111111,
+   "rms_speed_mm_s": 31.87686176167469
+  },
+  "position ramp, 0.025 m/s": {
+   "speed_corr": 0.9820748553582461,
+   "rms_speed_diff_mm_s": 4.9572732359845455,
+   "still_pct_laser": 12.142857142857142,
+   "still_pct_onboard": 10.476190476190476,
+   "rms_speed_mm_s": 26.069608935663588
+  }
+ },
+ "fits": [
+  {
+   "model": "no dry friction",
+   "test": "W_stepstair",
+   "P": {
+    "kbar": 7.387168976665234,
+    "cbar": 9.9999999999998,
+    "thb": 0.0002831664654638057
+   },
+   "train_rmse_mm": 40.09085032835211,
+   "train_still_mm": 66.12020103375626,
+   "train_constant_speed_mm": 70.96231621690035,
+   "test_rmse_mm": 14.321045340903256,
+   "test_still_mm": 24.76643982595469,
+   "test_constant_speed_mm": 29.53190191817523
+  },
+  {
+   "model": "no dry friction",
+   "test": "W_veldoublet_005",
+   "P": {
+    "kbar": 0.9111827433257138,
+    "cbar": 1.3330555206704724,
+    "thb": 0.006261060765844365
+   },
+   "train_rmse_mm": 19.672965437603114,
+   "train_still_mm": 45.91849540196511,
+   "train_constant_speed_mm": 41.75349149896628,
+   "test_rmse_mm": 62.23157686544918,
+   "test_still_mm": 63.475278148829545,
+   "test_constant_speed_mm": 88.29520187990514
+  },
+  {
+   "model": "no dry friction",
+   "test": "W_posramp_slow",
+   "P": {
+    "kbar": 9.185956860453183,
+    "cbar": 9.999999999965652,
+    "thb": -0.003446191952192004
+   },
+   "train_rmse_mm": 26.75637375787827,
+   "train_still_mm": 39.86603384265452,
+   "train_constant_speed_mm": 53.389072590545844,
+   "test_rmse_mm": 45.995356471645316,
+   "test_still_mm": 67.82620695959922,
+   "test_constant_speed_mm": 56.52776976646194
+  },
+  {
+   "model": "smooth (now), Fc tanh(v/0.01)",
+   "test": "W_stepstair",
+   "P": {
+    "kbar": 7.38716897134939,
+    "cbar": 9.99999999992405,
+    "thb": 0.00028316652011387006,
+    "Fc": 1.951523729406127e-11
+   },
+   "train_rmse_mm": 40.09085032831495,
+   "train_still_mm": 66.12020103375626,
+   "train_constant_speed_mm": 70.96231621690035,
+   "test_rmse_mm": 14.321045337167174,
+   "test_still_mm": 24.76643982595469,
+   "test_constant_speed_mm": 29.53190191817523
+  },
+  {
+   "model": "smooth (now), Fc tanh(v/0.01)",
+   "test": "W_veldoublet_005",
+   "P": {
+    "kbar": 0.9111807378152523,
+    "cbar": 1.3330520783004893,
+    "thb": 0.006261071606300706,
+    "Fc": 1.3979318051809598e-15
+   },
+   "train_rmse_mm": 19.672965566807058,
+   "train_still_mm": 45.91849540196511,
+   "train_constant_speed_mm": 41.75349149896628,
+   "test_rmse_mm": 62.23160348286352,
+   "test_still_mm": 63.475278148829545,
+   "test_constant_speed_mm": 88.29520187990514
+  },
+  {
+   "model": "smooth (now), Fc tanh(v/0.01)",
+   "test": "W_posramp_slow",
+   "P": {
+    "kbar": 4.502767329716763,
+    "cbar": 0.07206178190584013,
+    "thb": -0.007726964650756619,
+    "Fc": 0.1597230846210205
+   },
+   "train_rmse_mm": 19.156236719918773,
+   "train_still_mm": 39.86603384265452,
+   "train_constant_speed_mm": 53.389072590545844,
+   "test_rmse_mm": 203.91787083068374,
+   "test_still_mm": 67.82620695959922,
+   "test_constant_speed_mm": 56.52776976646194
+  },
+  {
+   "model": "steep, Fc tanh(v/0.002)",
+   "test": "W_stepstair",
+   "P": {
+    "kbar": 7.387168977227641,
+    "cbar": 9.999999999832424,
+    "thb": 0.0002831664652289696,
+    "Fc": 8.781690851562221e-16
+   },
+   "train_rmse_mm": 40.09085032836238,
+   "train_still_mm": 66.12020103375626,
+   "train_constant_speed_mm": 70.96231621690035,
+   "test_rmse_mm": 14.321045341120843,
+   "test_still_mm": 24.76643982595469,
+   "test_constant_speed_mm": 29.53190191817523
+  },
+  {
+   "model": "steep, Fc tanh(v/0.002)",
+   "test": "W_veldoublet_005",
+   "P": {
+    "kbar": 0.911196980180768,
+    "cbar": 1.3330756552500103,
+    "thb": 0.006261020576294985,
+    "Fc": 2.829343125483452e-13
+   },
+   "train_rmse_mm": 19.67296477892721,
+   "train_still_mm": 45.91849540196511,
+   "train_constant_speed_mm": 41.75349149896628,
+   "test_rmse_mm": 62.2314491381611,
+   "test_still_mm": 63.475278148829545,
+   "test_constant_speed_mm": 88.29520187990514
+  },
+  {
+   "model": "steep, Fc tanh(v/0.002)",
+   "test": "W_posramp_slow",
+   "P": {
+    "kbar": 10.22711580991052,
+    "cbar": 2.6909016928288185,
+    "thb": -0.010956574419012927,
+    "Fc": 0.27100157659431495
+   },
+   "train_rmse_mm": 20.275592441125834,
+   "train_still_mm": 39.86603384265452,
+   "train_constant_speed_mm": 53.389072590545844,
+   "test_rmse_mm": 136.96997286883587,
+   "test_still_mm": 67.82620695959922,
+   "test_constant_speed_mm": 56.52776976646194
+  },
+  {
+   "model": "stiction, Fs > Fc",
+   "test": "W_stepstair",
+   "P": {
+    "kbar": 5.755711689943588,
+    "cbar": 0.004353587571095069,
+    "thb": -0.0011777730177144623,
+    "Fc": 0.23838451679220196,
+    "dF": 0.10364543892814958,
+    "vs": 0.015813563326128887
+   },
+   "train_rmse_mm": 42.99746187618473,
+   "train_still_mm": 66.12020103375626,
+   "train_constant_speed_mm": 70.96231621690035,
+   "test_rmse_mm": 22.81583831335291,
+   "test_still_mm": 24.76643982595469,
+   "test_constant_speed_mm": 29.53190191817523
+  },
+  {
+   "model": "stiction, Fs > Fc",
+   "test": "W_veldoublet_005",
+   "P": {
+    "kbar": 0.9296902535351571,
+    "cbar": 1.3405316470870672,
+    "thb": 0.007344209498456166,
+    "Fc": 8.337354126876183e-18,
+    "dF": 0.016394984762847082,
+    "vs": 0.003000004888706386
+   },
+   "train_rmse_mm": 19.484625917637086,
+   "train_still_mm": 45.91849540196511,
+   "train_constant_speed_mm": 41.75349149896628,
+   "test_rmse_mm": 62.41580538314066,
+   "test_still_mm": 63.475278148829545,
+   "test_constant_speed_mm": 88.29520187990514
+  },
+  {
+   "model": "stiction, Fs > Fc",
+   "test": "W_posramp_slow",
+   "P": {
+    "kbar": 7.679222217122056,
+    "cbar": 2.840933991690761,
+    "thb": -0.01062563390518518,
+    "Fc": 1.8429998563408611e-10,
+    "dF": 0.18805817273853717,
+    "vs": 0.12318294702286998
+   },
+   "train_rmse_mm": 20.05230540480761,
+   "train_still_mm": 39.86603384265452,
+   "train_constant_speed_mm": 53.389072590545844,
+   "test_rmse_mm": 144.56406118137187,
+   "test_still_mm": 67.82620695959922,
+   "test_constant_speed_mm": 56.52776976646194
+  },
+  {
+   "model": "smooth (now), Fc tanh(v/0.01) (constants of the fast flights)",
+   "test": "W_stepstair",
+   "P": {
+    "kbar": 3.4387,
+    "cbar": 0.3721,
+    "thb": 0.0,
+    "Fc": 0.10287
+   },
+   "train_rmse_mm": 70.32923704793382,
+   "train_still_mm": 66.12020103375626,
+   "train_constant_speed_mm": 70.96231621690035,
+   "test_rmse_mm": 16.161736771248798,
+   "test_still_mm": 24.76643982595469,
+   "test_constant_speed_mm": 29.53190191817523
+  },
+  {
+   "model": "smooth (now), Fc tanh(v/0.01) (constants of the fast flights)",
+   "test": "W_veldoublet_005",
+   "P": {
+    "kbar": 3.4387,
+    "cbar": 0.3721,
+    "thb": 0.0,
+    "Fc": 0.10287
+   },
+   "train_rmse_mm": 52.676708855841625,
+   "train_still_mm": 45.91849540196511,
+   "train_constant_speed_mm": 41.75349149896628,
+   "test_rmse_mm": 43.80828317209654,
+   "test_still_mm": 63.475278148829545,
+   "test_constant_speed_mm": 88.29520187990514
+  },
+  {
+   "model": "smooth (now), Fc tanh(v/0.01) (constants of the fast flights)",
+   "test": "W_posramp_slow",
+   "P": {
+    "kbar": 3.4387,
+    "cbar": 0.3721,
+    "thb": 0.0,
+    "Fc": 0.10287
+   },
+   "train_rmse_mm": 27.109144546467473,
+   "train_still_mm": 39.86603384265452,
+   "train_constant_speed_mm": 53.389072590545844,
+   "test_rmse_mm": 83.45193540745305,
+   "test_still_mm": 67.82620695959922,
+   "test_constant_speed_mm": 56.52776976646194
+  }
+ ]
+}
